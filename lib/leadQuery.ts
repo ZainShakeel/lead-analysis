@@ -5,6 +5,7 @@ export interface LeadSearchParams {
   owner?: string;
   from?: string;
   to?: string;
+  page?: string;
 }
 
 export function buildLeadWhere(params: LeadSearchParams): Prisma.LeadWhereInput {
