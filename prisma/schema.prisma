@@ -1,0 +1,135 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum LeadCategory {
+  NI
+  NQL
+  Unresponsive
+  SentToQA
+  QAOnHold
+  Unapproved
+}
+
+// Tracks which "tab" a lead currently belongs to. A lead starts in its base
+// category tab (Base) and can move to exactly one derived tab — never both —
+// so the UI never shows the same lead twice.
+enum LeadStage {
+  Base
+  TargetLeads
+  AlternativeNumbers
+  ReEngagement
+  Resolved
+}
+
+model Lead {
+  id String @id @default(cuid())
+
+  // HubSpot Record ID is the real-world unique key used for de-duplication
+  // across daily uploads — never dedupe on name/company alone.
+  hubspotRecordId String @unique
+
+  firstName String?
+  lastName  String?
+  email     String?
+  phone     String?
+
+  category         LeadCategory
+  recentLeadSource String?
+  leadDate         DateTime?
+  contactOwner     String?
+
+  notesForLeadHealth String? @db.Text
+  sdrQaNotes         String? @db.Text
+
+  hubspotUrl String
+
+  stage LeadStage @default(Base)
+
+  // Date this lead's current status (category) was set — used for the
+  // Day+2 wait rule on Unapproved / SentToQA / QAOnHold before analysis.
+  statusChangeDate DateTime?
+
+  firstSeenDate DateTime @default(now())
+
+  uploadSnapshotId String?
+  uploadSnapshot   UploadSnapshot? @relation(fields: [uploadSnapshotId], references: [id])
+
+  analysisResult      AnalysisResult?
+  alternateNumber     AlternateNumber?
+  vendorReengagement  VendorReengagement?
+
+  createdAt DateTime @updatedAt @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([category])
+  @@index([stage])
+}
+
+// One row per daily HubSpot export upload. Used to diff the newest upload
+// against the previous one so only genuinely new Record IDs get analyzed.
+model UploadSnapshot {
+  id            String   @id @default(cuid())
+  uploadDate    DateTime @default(now())
+  rawRowCount   Int
+  newLeadCount  Int
+  fileName      String?
+
+  leads Lead[]
+}
+
+// Populated for NI/NQL leads flagged for the "Target Leads" tab: the SDR's
+// NI/NQL marking looked unjustified against call-transcript evidence.
+model AnalysisResult {
+  id      String @id @default(cuid())
+  leadId  String @unique
+  lead    Lead   @relation(fields: [leadId], references: [id])
+
+  verdict  String // "Valid" | "Invalid" — SDR status-marking verdict
+  evidence String @db.Text
+  remark   String @db.Text
+
+  createdAt DateTime @default(now())
+}
+
+// Populated for Unresponsive leads and NI leads with number/contact issues
+// (Hang Up, Unreachable, Wrong Number, Missing Information) once an
+// alternate number is actually found. Leads with no number found are left
+// out of this table entirely — they just stay in their base tab.
+model AlternateNumber {
+  id      String @id @default(cuid())
+  leadId  String @unique
+  lead    Lead   @relation(fields: [leadId], references: [id])
+
+  originalNumber     String?
+  alternateNumber    String
+  source             String // "Apollo" | "GetLeads"
+  verificationStatus String
+  researchRemark     String @db.Text
+
+  createdAt DateTime @default(now())
+}
+
+// Populated for Unapproved / SentToQA / QAOnHold leads, after the Day+2
+// wait, that look re-approachable against a different vendor per the
+// "All in One Vendor Checklist".
+model VendorReengagement {
+  id      String @id @default(cuid())
+  leadId  String @unique
+  lead    Lead   @relation(fields: [leadId], references: [id])
+
+  originalVendorReason String  @db.Text
+  suggestedVendor      String?
+  employeeCount        String?
+  painPoints           String? @db.Text
+  remark               String  @db.Text
+
+  statusChangeDate DateTime // when the lead entered Unapproved/SentToQA/QAOnHold
+
+  createdAt DateTime @default(now())
+}
