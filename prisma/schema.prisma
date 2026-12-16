@@ -63,6 +63,7 @@ model Lead {
   analysisResult      AnalysisResult?
   alternateNumber     AlternateNumber?
   vendorReengagement  VendorReengagement?
+  conversions         Conversion[]
 
   createdAt DateTime @updatedAt @default(now())
   updatedAt DateTime @updatedAt
@@ -94,6 +95,13 @@ model AnalysisResult {
   evidence String @db.Text
   remark   String @db.Text
 
+  // Push-to-HubSpot queue: "Push" in the UI only requests the write — the
+  // actual HubSpot note (and flipping notePushed to true) is done separately
+  // by a Chrome-automation operator, not by this web app.
+  notePushed       Boolean   @default(false)
+  pushRequestedAt  DateTime?
+  pushedAt         DateTime?
+
   createdAt DateTime @default(now())
 }
 
@@ -111,6 +119,10 @@ model AlternateNumber {
   source             String // "Apollo" | "GetLeads"
   verificationStatus String
   researchRemark     String @db.Text
+
+  notePushed       Boolean   @default(false)
+  pushRequestedAt  DateTime?
+  pushedAt         DateTime?
 
   createdAt DateTime @default(now())
 }
@@ -131,5 +143,32 @@ model VendorReengagement {
 
   statusChangeDate DateTime // when the lead entered Unapproved/SentToQA/QAOnHold
 
+  notePushed       Boolean   @default(false)
+  pushRequestedAt  DateTime?
+  pushedAt         DateTime?
+
   createdAt DateTime @default(now())
+}
+
+enum ConversionSourceType {
+  TargetLead
+  AlternateNumber
+  VendorReengagement
+}
+
+// Tracks leads originally flagged in one of the 3 derived tabs that later
+// actually converted in HubSpot (Lifecycle Stage reaching Opportunity+).
+// Populated by a future HubSpot-polling job — not built yet.
+model Conversion {
+  id     String @id @default(cuid())
+  leadId String
+  lead   Lead   @relation(fields: [leadId], references: [id])
+
+  sourceType                 ConversionSourceType
+  convertedAt                DateTime
+  lifecycleStageAtConversion String?
+
+  createdAt DateTime @default(now())
+
+  @@index([leadId])
 }
