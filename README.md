@@ -1,36 +1,67 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Lead Analysis Dashboard
 
-## Getting Started
+Software Finder — DG Lead Analysis automated dashboard system. Replaces the
+earlier Google Sheets-based process with a proper web app: upload a daily
+HubSpot export, the system diffs it against the previous upload, sorts new
+leads into category tabs, and (once the analysis engine is wired up) flags
+re-approach candidates, alternate numbers, and vendor re-engagement
+opportunities.
 
-First, run the development server:
+## Stack
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+Next.js (App Router, TypeScript, Tailwind CSS) + Prisma + PostgreSQL,
+deployed on Vercel with Vercel Postgres.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Local setup
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. `npm install`
+2. Copy `.env.example` to `.env` and set `DATABASE_URL` to a real Postgres
+   connection string (see "Database" below).
+3. `npx prisma migrate dev --name init` — creates the tables.
+4. `npm run dev` — open http://localhost:3000.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Database (Vercel Postgres)
 
-## Learn More
+This project has no database yet — that's the next setup step:
 
-To learn more about Next.js, take a look at the following resources:
+1. In your Vercel account, create a new Postgres database (Storage → Create
+   Database → Postgres).
+2. Import this GitHub repo as a new Vercel project (connects auto-deploy on
+   every push to `main`).
+3. Connect the Postgres database to that Vercel project — Vercel will set
+   `DATABASE_URL` (and related env vars) automatically.
+4. Pull that env var locally for local development: `vercel env pull .env`
+   (or copy it manually into `.env`).
+5. Run migrations against it: `npx prisma migrate deploy`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## What's built vs. stubbed
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+**Built and working:**
+- Daily upload page (`/upload`) — parses CSV/XLSX, diffs against all
+  previously-seen HubSpot Record IDs, inserts only genuinely new leads,
+  sorts them into the 6 base category tabs.
+- 6 base category tab pages: NI, NQL, Unresponsive, Sent to QA, QA On Hold,
+  Unapproved — filterable by source/owner/date, each row links to HubSpot.
+- 3 derived tab pages: Target Leads, Alternative Numbers, Re-Engagement
+  Opportunities — these read from the database but will stay empty until
+  the analysis engine (below) is implemented.
+- Main dashboard (`/`) with live stat cards and charts.
 
-## Deploy on Vercel
+**Stubbed — real logic not implemented yet:**
+- `lib/analysis/analyzeLead.ts` — will fetch HubSpot call transcripts and
+  judge whether an SDR's NI/NQL marking holds up, to populate Target Leads.
+- `lib/analysis/findAlternateNumber.ts` — will call Apollo/GetLeads to find
+  alternate numbers, to populate Alternative Numbers.
+- `lib/analysis/checkVendorEligibility.ts` — will parse the "All in One
+  Vendor Checklist" Excel file to find re-approachable vendors, to populate
+  Re-Engagement Opportunities.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+None of these stubs call HubSpot, Apollo, or GetLeads yet, and **nothing in
+this app writes back to HubSpot** (no notes, no field/status updates) — that
+is a deliberately separate future phase pending HubSpot write-access setup.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Branding
+
+`lib/theme.ts` holds placeholder brand colors and a logo slot — swap in
+Software Finder's real colors/logo there once available; the rest of the UI
+reads from this file.
