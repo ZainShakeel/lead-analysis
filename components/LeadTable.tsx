@@ -27,22 +27,22 @@ export function LeadTable({ leads }: { leads: Lead[] }) {
           </tr>
         </thead>
         <tbody className="divide-y divide-[#F0F0EE]">
-          {leads.map((lead, i) => (
-            <tr key={lead.id} className={i % 2 === 1 ? "bg-[#FBFBFA]" : undefined}>
-              <td className="px-4 py-2.5 whitespace-nowrap font-medium text-[#072929]">
+          {leads.map((lead) => (
+            <tr key={lead.id} className="hover:bg-[#F7F9F5] transition-colors">
+              <td className="px-4 py-3 whitespace-nowrap font-medium text-[#072929]">
                 {lead.firstName} {lead.lastName}
               </td>
-              <td className="px-4 py-2.5">
+              <td className="px-4 py-3">
                 <CategoryBadge category={lead.category} />
               </td>
-              <td className="px-4 py-2.5 text-gray-600">{lead.email ?? "—"}</td>
-              <td className="px-4 py-2.5 text-gray-600">{lead.phone ?? "—"}</td>
-              <td className="px-4 py-2.5 text-gray-600">{lead.recentLeadSource ?? "—"}</td>
-              <td className="px-4 py-2.5 text-gray-600">{lead.contactOwner ?? "—"}</td>
-              <td className="px-4 py-2.5 text-gray-600 whitespace-nowrap">
+              <td className="px-4 py-3 text-gray-600">{lead.email ?? "—"}</td>
+              <td className="px-4 py-3 text-gray-600">{lead.phone ?? "—"}</td>
+              <td className="px-4 py-3 text-gray-600">{lead.recentLeadSource ?? "—"}</td>
+              <td className="px-4 py-3 text-gray-600">{lead.contactOwner ?? "—"}</td>
+              <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
                 {lead.leadDate ? new Date(lead.leadDate).toLocaleDateString() : "—"}
               </td>
-              <td className="px-4 py-2.5">
+              <td className="px-4 py-3">
                 <a
                   href={lead.hubspotUrl}
                   target="_blank"
