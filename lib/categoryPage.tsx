@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { buildLeadWhere, type LeadSearchParams } from "@/lib/leadQuery";
 import { LeadTable } from "@/components/LeadTable";
 import { LeadFilters } from "@/components/LeadFilters";
+import { PageHeader } from "@/components/PageHeader";
 import type { LeadCategory } from "@prisma/client";
 
 // Shared renderer for the 6 base category tabs. Each route's page.tsx is a
@@ -26,9 +27,8 @@ export async function renderCategoryPage(
   });
 
   return (
-    <div className="max-w-6xl mx-auto py-10 px-4">
-      <h1 className="text-2xl font-semibold mb-1">{title}</h1>
-      <p className="text-sm text-gray-500 mb-4">{leads.length} lead(s) shown (max 200)</p>
+    <div className="max-w-6xl mx-auto py-8 px-6 md:px-10">
+      <PageHeader title={title} subtitle={`${leads.length} lead(s) shown (max 200)`} />
       <LeadFilters />
       <LeadTable leads={leads} />
     </div>

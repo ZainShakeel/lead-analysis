@@ -1,4 +1,7 @@
 import { prisma } from "@/lib/prisma";
+import { PageHeader } from "@/components/PageHeader";
+import { Badge } from "@/components/Badge";
+import { IconExternalLink } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
 
@@ -10,48 +13,49 @@ export default async function TargetLeadsPage() {
   });
 
   return (
-    <div className="max-w-6xl mx-auto py-10 px-4">
-      <h1 className="text-2xl font-semibold mb-1">Target Leads</h1>
-      <p className="text-sm text-gray-500 mb-4">
-        NI/NQL leads flagged for re-approach — the SDR&apos;s status marking did
-        not hold up against call-transcript evidence. {results.length} lead(s).
-      </p>
+    <div className="max-w-6xl mx-auto py-8 px-6 md:px-10">
+      <PageHeader
+        title="Target Leads"
+        subtitle={`NI/NQL leads flagged for re-approach — the SDR's status marking did not hold up against call-transcript evidence. ${results.length} lead(s).`}
+      />
 
       {results.length === 0 ? (
-        <p className="text-sm text-gray-500 py-8 text-center">
+        <div className="rounded-xl border border-[#E6E6E6] bg-white py-16 text-center text-sm text-gray-500">
           No re-approach candidates yet.
-        </p>
+        </div>
       ) : (
-        <div className="overflow-x-auto rounded-md border border-gray-200">
+        <div className="overflow-x-auto rounded-xl border border-[#E6E6E6] bg-white shadow-sm">
           <table className="min-w-full text-sm">
-            <thead className="bg-gray-50 text-left text-gray-600">
+            <thead className="bg-[#F7F9F5] text-left text-[#072929]/70">
               <tr>
-                <th className="px-3 py-2">Name</th>
-                <th className="px-3 py-2">Original Status</th>
-                <th className="px-3 py-2">Verdict</th>
-                <th className="px-3 py-2">Evidence</th>
-                <th className="px-3 py-2">Re-approach remark</th>
-                <th className="px-3 py-2">HubSpot</th>
+                <th className="px-4 py-3 font-medium">Name</th>
+                <th className="px-4 py-3 font-medium">Original Status</th>
+                <th className="px-4 py-3 font-medium">Verdict</th>
+                <th className="px-4 py-3 font-medium">Evidence</th>
+                <th className="px-4 py-3 font-medium">Re-approach remark</th>
+                <th className="px-4 py-3 font-medium">HubSpot</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
-              {results.map((r) => (
-                <tr key={r.id}>
-                  <td className="px-3 py-2">
+            <tbody className="divide-y divide-[#F0F0EE]">
+              {results.map((r, i) => (
+                <tr key={r.id} className={i % 2 === 1 ? "bg-[#FBFBFA]" : undefined}>
+                  <td className="px-4 py-2.5 font-medium text-[#072929] whitespace-nowrap">
                     {r.lead.firstName} {r.lead.lastName}
                   </td>
-                  <td className="px-3 py-2">{r.lead.category}</td>
-                  <td className="px-3 py-2">{r.verdict}</td>
-                  <td className="px-3 py-2 max-w-xs truncate">{r.evidence}</td>
-                  <td className="px-3 py-2 max-w-xs truncate">{r.remark}</td>
-                  <td className="px-3 py-2">
+                  <td className="px-4 py-2.5 text-gray-600">{r.lead.category}</td>
+                  <td className="px-4 py-2.5">
+                    <Badge tone={r.verdict === "Invalid" ? "accent" : "neutral"}>{r.verdict}</Badge>
+                  </td>
+                  <td className="px-4 py-2.5 max-w-xs truncate text-gray-600">{r.evidence}</td>
+                  <td className="px-4 py-2.5 max-w-xs truncate text-gray-600">{r.remark}</td>
+                  <td className="px-4 py-2.5">
                     <a
                       href={r.lead.hubspotUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-blue-600 hover:underline"
+                      className="inline-flex items-center gap-1 text-[#072929] font-medium hover:text-[#5f9132] whitespace-nowrap"
                     >
-                      Open
+                      Open <IconExternalLink width={14} height={14} />
                     </a>
                   </td>
                 </tr>

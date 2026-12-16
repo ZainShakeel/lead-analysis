@@ -1,45 +1,55 @@
 import type { Lead } from "@prisma/client";
+import { CategoryBadge } from "@/components/Badge";
+import { IconExternalLink } from "@/components/icons";
 
 export function LeadTable({ leads }: { leads: Lead[] }) {
   if (leads.length === 0) {
-    return <p className="text-sm text-gray-500 py-8 text-center">No leads in this view.</p>;
+    return (
+      <div className="rounded-xl border border-[#E6E6E6] bg-white py-16 text-center text-sm text-gray-500">
+        No leads in this view.
+      </div>
+    );
   }
 
   return (
-    <div className="overflow-x-auto rounded-md border border-gray-200">
+    <div className="overflow-x-auto rounded-xl border border-[#E6E6E6] bg-white shadow-sm">
       <table className="min-w-full text-sm">
-        <thead className="bg-gray-50 text-left text-gray-600">
+        <thead className="bg-[#F7F9F5] text-left text-[#072929]/70">
           <tr>
-            <th className="px-3 py-2">Name</th>
-            <th className="px-3 py-2">Email</th>
-            <th className="px-3 py-2">Phone</th>
-            <th className="px-3 py-2">Source</th>
-            <th className="px-3 py-2">Owner</th>
-            <th className="px-3 py-2">Lead Date</th>
-            <th className="px-3 py-2">HubSpot</th>
+            <th className="px-4 py-3 font-medium">Name</th>
+            <th className="px-4 py-3 font-medium">Category</th>
+            <th className="px-4 py-3 font-medium">Email</th>
+            <th className="px-4 py-3 font-medium">Phone</th>
+            <th className="px-4 py-3 font-medium">Source</th>
+            <th className="px-4 py-3 font-medium">Owner</th>
+            <th className="px-4 py-3 font-medium">Lead Date</th>
+            <th className="px-4 py-3 font-medium">HubSpot</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-gray-100">
-          {leads.map((lead) => (
-            <tr key={lead.id}>
-              <td className="px-3 py-2">
+        <tbody className="divide-y divide-[#F0F0EE]">
+          {leads.map((lead, i) => (
+            <tr key={lead.id} className={i % 2 === 1 ? "bg-[#FBFBFA]" : undefined}>
+              <td className="px-4 py-2.5 whitespace-nowrap font-medium text-[#072929]">
                 {lead.firstName} {lead.lastName}
               </td>
-              <td className="px-3 py-2">{lead.email ?? "—"}</td>
-              <td className="px-3 py-2">{lead.phone ?? "—"}</td>
-              <td className="px-3 py-2">{lead.recentLeadSource ?? "—"}</td>
-              <td className="px-3 py-2">{lead.contactOwner ?? "—"}</td>
-              <td className="px-3 py-2">
+              <td className="px-4 py-2.5">
+                <CategoryBadge category={lead.category} />
+              </td>
+              <td className="px-4 py-2.5 text-gray-600">{lead.email ?? "—"}</td>
+              <td className="px-4 py-2.5 text-gray-600">{lead.phone ?? "—"}</td>
+              <td className="px-4 py-2.5 text-gray-600">{lead.recentLeadSource ?? "—"}</td>
+              <td className="px-4 py-2.5 text-gray-600">{lead.contactOwner ?? "—"}</td>
+              <td className="px-4 py-2.5 text-gray-600 whitespace-nowrap">
                 {lead.leadDate ? new Date(lead.leadDate).toLocaleDateString() : "—"}
               </td>
-              <td className="px-3 py-2">
+              <td className="px-4 py-2.5">
                 <a
                   href={lead.hubspotUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-blue-600 hover:underline"
+                  className="inline-flex items-center gap-1 text-[#072929] font-medium hover:text-[#5f9132] whitespace-nowrap"
                 >
-                  Open
+                  Open <IconExternalLink width={14} height={14} />
                 </a>
               </td>
             </tr>

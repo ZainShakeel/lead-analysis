@@ -4,6 +4,9 @@ import { useRouter, useSearchParams, usePathname } from "next/navigation";
 
 const SOURCES = ["SMS", "Email", "PPC", "CP"];
 
+const fieldClass =
+  "rounded-lg border border-[#E0E0E0] bg-white text-sm px-3 py-1.5 text-[#072929] focus:outline-none focus:ring-2 focus:ring-[#B1FA63] focus:border-transparent";
+
 export function LeadFilters() {
   const router = useRouter();
   const pathname = usePathname();
@@ -19,7 +22,7 @@ export function LeadFilters() {
   return (
     <div className="flex flex-wrap gap-3 mb-4">
       <select
-        className="rounded-md border border-gray-300 text-sm px-2 py-1"
+        className={fieldClass}
         defaultValue={searchParams.get("source") ?? ""}
         onChange={(e) => setParam("source", e.target.value)}
       >
@@ -34,20 +37,20 @@ export function LeadFilters() {
       <input
         type="text"
         placeholder="Filter by owner"
-        className="rounded-md border border-gray-300 text-sm px-2 py-1"
+        className={fieldClass}
         defaultValue={searchParams.get("owner") ?? ""}
         onBlur={(e) => setParam("owner", e.target.value)}
       />
 
       <input
         type="date"
-        className="rounded-md border border-gray-300 text-sm px-2 py-1"
+        className={fieldClass}
         defaultValue={searchParams.get("from") ?? ""}
         onChange={(e) => setParam("from", e.target.value)}
       />
       <input
         type="date"
-        className="rounded-md border border-gray-300 text-sm px-2 py-1"
+        className={fieldClass}
         defaultValue={searchParams.get("to") ?? ""}
         onChange={(e) => setParam("to", e.target.value)}
       />

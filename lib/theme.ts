@@ -1,23 +1,29 @@
-// Central place for brand theming. Colors below are a neutral placeholder
-// palette — swap these hex values (and add a real logo under /public) for
-// Software Finder's actual brand colors/logo once available. Everything in
+// Central place for brand theming. Colors below are Software Finder's real
+// brand colors, extracted directly from their live site CSS. Everything in
 // the UI reads from here so a rebrand is a one-file change.
 export const theme = {
   brand: {
-    primary: "#2563eb", // placeholder — replace with Software Finder primary
-    primaryDark: "#1d4ed8",
-    accent: "#0ea5e9",
+    primary: "#072929", // deep teal — sidebar bg, headings, primary text
+    primaryDark: "#10292D",
+    accent: "#B1FA63", // lime — active states, key CTAs, positive indicators
+    accentSecondary: "#FE7733", // orange — warnings, secondary actions
+    supportingDark: "#2F2B3D",
+  },
+  neutral: {
+    bgLight: "#F7F9F5",
+    bgLighter: "#F4F2F0",
+    border: "#E6E6E6",
+    borderStrong: "#E0E0E0",
+    borderDashed: "#C1C1C1",
   },
   status: {
-    success: "#16a34a",
-    warning: "#d97706",
+    success: "#5f9132",
+    warning: "#FE7733",
     danger: "#dc2626",
     neutral: "#6b7280",
   },
   logo: {
-    // Replace with the real logo path once brand assets are available,
-    // e.g. "/software-finder-logo.svg"
-    src: null as string | null,
+    src: "https://legacy-media.softwarefinder.com/sf_logo_new_2_2_2420744421.svg",
     alt: "Software Finder",
   },
 };
