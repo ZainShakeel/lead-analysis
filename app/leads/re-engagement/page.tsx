@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/PageHeader";
 import { IconExternalLink } from "@/components/icons";
+import { PushStatus } from "@/components/PushStatus";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +35,7 @@ export default async function ReEngagementPage() {
                 <th className="px-4 py-3 font-medium">Employee Count</th>
                 <th className="px-4 py-3 font-medium">Pain Points</th>
                 <th className="px-4 py-3 font-medium">Remark</th>
+                <th className="px-4 py-3 font-medium">Note Pushed</th>
                 <th className="px-4 py-3 font-medium">HubSpot</th>
               </tr>
             </thead>
@@ -49,6 +51,13 @@ export default async function ReEngagementPage() {
                   <td className="px-4 py-2.5 text-gray-600">{r.employeeCount ?? "—"}</td>
                   <td className="px-4 py-2.5 max-w-xs truncate text-gray-600">{r.painPoints ?? "—"}</td>
                   <td className="px-4 py-2.5 max-w-xs truncate text-gray-600">{r.remark}</td>
+                  <td className="px-4 py-2.5">
+                    <PushStatus
+                      notePushed={r.notePushed}
+                      pushRequestedAt={r.pushRequestedAt}
+                      pushEndpoint={`/api/vendor-reengagement/${r.id}/push`}
+                    />
+                  </td>
                   <td className="px-4 py-2.5">
                     <a
                       href={r.lead.hubspotUrl}

@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/PageHeader";
 import { Badge } from "@/components/Badge";
 import { IconExternalLink } from "@/components/icons";
+import { PushStatus } from "@/components/PushStatus";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +35,7 @@ export default async function AlternativeNumbersPage() {
                 <th className="px-4 py-3 font-medium">Source</th>
                 <th className="px-4 py-3 font-medium">Verification</th>
                 <th className="px-4 py-3 font-medium">Remark</th>
+                <th className="px-4 py-3 font-medium">Note Pushed</th>
                 <th className="px-4 py-3 font-medium">HubSpot</th>
               </tr>
             </thead>
@@ -50,6 +52,13 @@ export default async function AlternativeNumbersPage() {
                   </td>
                   <td className="px-4 py-2.5 text-gray-600">{r.verificationStatus}</td>
                   <td className="px-4 py-2.5 max-w-xs truncate text-gray-600">{r.researchRemark}</td>
+                  <td className="px-4 py-2.5">
+                    <PushStatus
+                      notePushed={r.notePushed}
+                      pushRequestedAt={r.pushRequestedAt}
+                      pushEndpoint={`/api/alternative-numbers/${r.id}/push`}
+                    />
+                  </td>
                   <td className="px-4 py-2.5">
                     <a
                       href={r.lead.hubspotUrl}
