@@ -31,6 +31,7 @@ export default async function DashboardPage({
     byCategory,
     bySource,
     bySourceFiltered,
+    vendorCategoryRows,
     totalLeads,
     targetLeadsCount,
     altNumbersCount,
@@ -41,6 +42,10 @@ export default async function DashboardPage({
     prisma.lead.groupBy({ by: ["category"], _count: { _all: true } }),
     prisma.lead.groupBy({ by: ["recentLeadSource"], _count: { _all: true } }),
     prisma.lead.groupBy({ by: ["recentLeadSource"], where: breakdownWhere, _count: { _all: true } }),
+    prisma.lead.findMany({
+      where: { ...breakdownWhere, vendorCategory: { not: null } },
+      select: { vendorCategory: true },
+    }),
     prisma.lead.count(),
     prisma.analysisResult.count(),
     prisma.alternateNumber.count(),
@@ -66,6 +71,17 @@ export default async function DashboardPage({
       name: sourceDbValueToLabel(row.recentLeadSource),
       count: row._count._all,
     }))
+    .sort((a, b) => b.count - a.count);
+
+  const vendorCategoryCounts = new Map<string, number>();
+  for (const row of vendorCategoryRows) {
+    const tags = (row.vendorCategory ?? "").split(";").map((t) => t.trim()).filter(Boolean);
+    for (const tag of tags) {
+      vendorCategoryCounts.set(tag, (vendorCategoryCounts.get(tag) ?? 0) + 1);
+    }
+  }
+  const vendorCategoryData = Array.from(vendorCategoryCounts.entries())
+    .map(([name, count]) => ({ name, count }))
     .sort((a, b) => b.count - a.count);
 
   return (
@@ -143,6 +159,42 @@ export default async function DashboardPage({
                 </tr>
               ) : (
                 sourceBreakdownData.map((row) => (
+                  <tr key={row.name} className="hover:bg-[#F7F9F5] transition-colors">
+                    <td className="px-5 py-2.5 font-medium text-[#072929]">{row.name}</td>
+                    <td className="px-5 py-2.5 text-right text-gray-600">{row.count}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div
+        className="animate-dashboard-in mt-6 rounded-2xl border border-[#E6E6E6] bg-white p-5 shadow-sm"
+        style={{ animationDelay: "460ms" }}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <h2 className="text-sm font-semibold text-[#072929]">Vendor Category</h2>
+          <span className="text-xs text-gray-500">From HubSpot &quot;SDR Vendor Category&quot; — same filters as above</span>
+        </div>
+        <div className="overflow-hidden rounded-xl border border-[#E6E6E6]">
+          <table className="min-w-full text-sm">
+            <thead className="bg-[#072929] text-left text-white/80">
+              <tr>
+                <th className="px-5 py-3 font-semibold text-xs uppercase tracking-wider">Category</th>
+                <th className="px-5 py-3 font-semibold text-xs uppercase tracking-wider text-right">Lead Count</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#F0F0EE]">
+              {vendorCategoryData.length === 0 ? (
+                <tr>
+                  <td colSpan={2} className="px-5 py-6 text-center text-gray-500">
+                    No vendor-category data yet. Make sure daily exports include the &quot;SDR Vendor Category&quot; column.
+                  </td>
+                </tr>
+              ) : (
+                vendorCategoryData.map((row) => (
                   <tr key={row.name} className="hover:bg-[#F7F9F5] transition-colors">
                     <td className="px-5 py-2.5 font-medium text-[#072929]">{row.name}</td>
                     <td className="px-5 py-2.5 text-right text-gray-600">{row.count}</td>

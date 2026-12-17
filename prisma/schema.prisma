@@ -64,6 +64,9 @@ model Lead {
 
   category         LeadCategory
   recentLeadSource String?
+  // Raw "SDR Vendor Category" value from HubSpot — e.g. "HR", "Medical",
+  // or multiple tags joined with ";" (e.g. "HR;Payroll").
+  vendorCategory   String?
   leadDate         DateTime?
   contactOwner     String?
 
