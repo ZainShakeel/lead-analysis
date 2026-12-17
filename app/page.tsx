@@ -2,16 +2,35 @@ import { prisma } from "@/lib/prisma";
 import { StatCard } from "@/components/StatCard";
 import { PageHeader } from "@/components/PageHeader";
 import { CategoryBarChart } from "@/components/charts/CategoryBarChart";
+import { SourceBreakdownFilters } from "@/components/SourceBreakdownFilters";
 import { CATEGORY_LABELS } from "@/lib/categoryMap";
 import { sourceDbValueToLabel } from "@/lib/sourceLabels";
-import type { LeadCategory } from "@prisma/client";
+import type { LeadCategory, Prisma } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
 
-export default async function DashboardPage() {
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ category?: string; from?: string; to?: string }>;
+}) {
+  const params = await searchParams;
+
+  const breakdownWhere: Prisma.LeadWhereInput = {};
+  if (params.category && params.category !== "all") {
+    breakdownWhere.category = params.category as LeadCategory;
+  }
+  if (params.from || params.to) {
+    breakdownWhere.leadDate = {
+      ...(params.from ? { gte: new Date(params.from) } : {}),
+      ...(params.to ? { lte: new Date(params.to) } : {}),
+    };
+  }
+
   const [
     byCategory,
     bySource,
+    bySourceFiltered,
     totalLeads,
     targetLeadsCount,
     altNumbersCount,
@@ -21,6 +40,7 @@ export default async function DashboardPage() {
   ] = await Promise.all([
     prisma.lead.groupBy({ by: ["category"], _count: { _all: true } }),
     prisma.lead.groupBy({ by: ["recentLeadSource"], _count: { _all: true } }),
+    prisma.lead.groupBy({ by: ["recentLeadSource"], where: breakdownWhere, _count: { _all: true } }),
     prisma.lead.count(),
     prisma.analysisResult.count(),
     prisma.alternateNumber.count(),
@@ -35,6 +55,13 @@ export default async function DashboardPage() {
   }));
 
   const sourceData = bySource
+    .map((row) => ({
+      name: sourceDbValueToLabel(row.recentLeadSource),
+      count: row._count._all,
+    }))
+    .sort((a, b) => b.count - a.count);
+
+  const sourceBreakdownData = bySourceFiltered
     .map((row) => ({
       name: sourceDbValueToLabel(row.recentLeadSource),
       count: row._count._all,
@@ -57,7 +84,7 @@ export default async function DashboardPage() {
           { label: "Total Leads", value: totalLeads, accent: "#072929" },
           { label: "Target Leads", value: targetLeadsCount, accent: "#B1FA63" },
           { label: "Alternative Numbers", value: altNumbersCount, accent: "#FE7733" },
-          { label: "Re-Engagement Opportunities", value: reEngagementCount, accent: "#2F2B3D" },
+          { label: "Re-Engagement", value: reEngagementCount, accent: "#2F2B3D" },
           { label: "Conversions", value: conversionsCount, accent: "#5f9132" },
         ].map((card, i) => (
           <div
@@ -91,7 +118,14 @@ export default async function DashboardPage() {
         className="animate-dashboard-in mt-6 rounded-2xl border border-[#E6E6E6] bg-white p-5 shadow-sm"
         style={{ animationDelay: "400ms" }}
       >
-        <h2 className="text-sm font-semibold text-[#072929] mb-3">Leads by Source — breakdown</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <h2 className="text-sm font-semibold text-[#072929]">Recent Lead Source</h2>
+          <SourceBreakdownFilters
+            currentCategory={params.category ?? "all"}
+            currentFrom={params.from ?? ""}
+            currentTo={params.to ?? ""}
+          />
+        </div>
         <div className="overflow-hidden rounded-xl border border-[#E6E6E6]">
           <table className="min-w-full text-sm">
             <thead className="bg-[#072929] text-left text-white/80">
@@ -101,12 +135,20 @@ export default async function DashboardPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F0F0EE]">
-              {sourceData.map((row) => (
-                <tr key={row.name} className="hover:bg-[#F7F9F5] transition-colors">
-                  <td className="px-5 py-2.5 font-medium text-[#072929]">{row.name}</td>
-                  <td className="px-5 py-2.5 text-right text-gray-600">{row.count}</td>
+              {sourceBreakdownData.length === 0 ? (
+                <tr>
+                  <td colSpan={2} className="px-5 py-6 text-center text-gray-500">
+                    No leads match this filter.
+                  </td>
                 </tr>
-              ))}
+              ) : (
+                sourceBreakdownData.map((row) => (
+                  <tr key={row.name} className="hover:bg-[#F7F9F5] transition-colors">
+                    <td className="px-5 py-2.5 font-medium text-[#072929]">{row.name}</td>
+                    <td className="px-5 py-2.5 text-right text-gray-600">{row.count}</td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
