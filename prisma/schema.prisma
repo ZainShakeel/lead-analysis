@@ -195,11 +195,17 @@ enum ConversionSourceType {
   TargetLead
   AlternateNumber
   VendorReengagement
+  // Converted without ever being flagged by this system's analysis — e.g. an
+  // inbound Channel Partner lead that went straight to Opportunity/Recon.
+  Direct
 }
 
-// Tracks leads originally flagged in one of the 3 derived tabs that later
-// actually converted in HubSpot (Lifecycle Stage reaching Opportunity+).
-// Populated by a future HubSpot-polling job — not built yet.
+// Tracks every known HubSpot conversion (Lifecycle Stage reaching
+// Opportunity+), whether or not this system's analysis flagged the lead
+// first. sourceType distinguishes flagged (TargetLead/AlternateNumber/
+// VendorReengagement) from unflagged (Direct) conversions. Populated here by
+// a one-off historical migration today; a future HubSpot-polling job would
+// append new rows the same way.
 model Conversion {
   id     String @id @default(cuid())
   leadId String
