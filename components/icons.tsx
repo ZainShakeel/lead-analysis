@@ -112,3 +112,9 @@ export const IconDownload = (p: SVGProps<SVGSVGElement>) => (
     <path d="M4 20h16" />
   </Icon>
 );
+
+export const IconActivity = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M3 12h4l2-7 4 14 2-7h6" />
+  </Icon>
+);

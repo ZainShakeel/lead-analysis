@@ -14,6 +14,7 @@ import {
   IconPhoneCall,
   IconRefresh,
   IconCheckCircle,
+  IconActivity,
 } from "@/components/icons";
 
 const BASE_TABS = [
@@ -29,6 +30,7 @@ const DERIVED_TABS = [
   { href: "/leads/target-leads", label: "Target Leads", icon: IconTarget },
   { href: "/leads/alternative-numbers", label: "Alternative Numbers", icon: IconPhoneCall },
   { href: "/leads/re-engagement", label: "Re-Engagement", icon: IconRefresh },
+  { href: "/leads/last-activity-check", label: "Last Activity Check", icon: IconActivity },
   { href: "/leads/conversions", label: "Conversions", icon: IconCheckCircle },
 ];
 
