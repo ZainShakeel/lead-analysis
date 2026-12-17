@@ -6,6 +6,7 @@ import { PushStatus } from "@/components/PushStatus";
 import { EditableNote } from "@/components/EditableNote";
 import { BulkPushBar } from "@/components/BulkPushBar";
 import { useRowSelection } from "@/components/useRowSelection";
+import { LastActivity } from "@/components/LastActivity";
 
 export type AlternateNumberRow = {
   id: string;
@@ -16,6 +17,7 @@ export type AlternateNumberRow = {
   researchRemark: string;
   notePushed: boolean;
   pushRequestedAt: string | null;
+  hasActivitySincePush: boolean | null;
   lead: { firstName: string | null; lastName: string | null; hubspotUrl: string };
 };
 
@@ -50,6 +52,7 @@ export function AlternativeNumbersTable({ rows }: { rows: AlternateNumberRow[] }
               <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">Verification</th>
               <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">Remark</th>
               <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">Note Pushed</th>
+              <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">Last Activity</th>
               <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">HubSpot</th>
             </tr>
           </thead>
@@ -91,6 +94,13 @@ export function AlternativeNumbersTable({ rows }: { rows: AlternateNumberRow[] }
                       notePushed={r.notePushed}
                       pushRequestedAt={r.pushRequestedAt}
                       pushEndpoint={`/api/alternative-numbers/${r.id}/push`}
+                    />
+                  </td>
+                  <td className="px-5 py-3">
+                    <LastActivity
+                      notePushed={r.notePushed}
+                      pushRequestedAt={r.pushRequestedAt}
+                      hasActivitySincePush={r.hasActivitySincePush}
                     />
                   </td>
                   <td className="px-5 py-3">

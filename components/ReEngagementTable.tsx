@@ -5,6 +5,7 @@ import { PushStatus } from "@/components/PushStatus";
 import { EditableNote } from "@/components/EditableNote";
 import { BulkPushBar } from "@/components/BulkPushBar";
 import { useRowSelection } from "@/components/useRowSelection";
+import { LastActivity } from "@/components/LastActivity";
 
 export type VendorReengagementRow = {
   id: string;
@@ -15,6 +16,7 @@ export type VendorReengagementRow = {
   remark: string;
   notePushed: boolean;
   pushRequestedAt: string | null;
+  hasActivitySincePush: boolean | null;
   lead: { firstName: string | null; lastName: string | null; category: string; hubspotUrl: string };
 };
 
@@ -50,6 +52,7 @@ export function ReEngagementTable({ rows }: { rows: VendorReengagementRow[] }) {
               <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">Pain Points</th>
               <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">Remark</th>
               <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">Note Pushed</th>
+              <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">Last Activity</th>
               <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">HubSpot</th>
             </tr>
           </thead>
@@ -86,6 +89,13 @@ export function ReEngagementTable({ rows }: { rows: VendorReengagementRow[] }) {
                       notePushed={r.notePushed}
                       pushRequestedAt={r.pushRequestedAt}
                       pushEndpoint={`/api/vendor-reengagement/${r.id}/push`}
+                    />
+                  </td>
+                  <td className="px-5 py-3">
+                    <LastActivity
+                      notePushed={r.notePushed}
+                      pushRequestedAt={r.pushRequestedAt}
+                      hasActivitySincePush={r.hasActivitySincePush}
                     />
                   </td>
                   <td className="px-5 py-3">

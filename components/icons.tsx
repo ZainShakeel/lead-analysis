@@ -104,3 +104,11 @@ export const IconExternalLink = (p: SVGProps<SVGSVGElement>) => (
     <path d="M10 14 21 3" />
   </Icon>
 );
+
+export const IconDownload = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M12 4v12" />
+    <path d="m7 11 5 5 5-5" />
+    <path d="M4 20h16" />
+  </Icon>
+);

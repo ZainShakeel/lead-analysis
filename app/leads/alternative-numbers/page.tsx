@@ -3,6 +3,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { AlternativeNumbersTable, type AlternateNumberRow } from "@/components/AlternativeNumbersTable";
 import { Pagination, PAGE_SIZE } from "@/components/Pagination";
 import { PushedFilter } from "@/components/PushedFilter";
+import { ExportButton } from "@/components/ExportButton";
 import type { Prisma } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
@@ -40,6 +41,7 @@ export default async function AlternativeNumbersPage({
     researchRemark: r.researchRemark,
     notePushed: r.notePushed,
     pushRequestedAt: r.pushRequestedAt ? r.pushRequestedAt.toISOString() : null,
+    hasActivitySincePush: r.hasActivitySincePush,
     lead: {
       firstName: r.lead.firstName,
       lastName: r.lead.lastName,
@@ -54,7 +56,10 @@ export default async function AlternativeNumbersPage({
         subtitle={`Unresponsive leads, and NI leads with a number/contact issue, that have a researched alternate number. ${totalCount} lead(s).`}
       />
 
-      <PushedFilter current={pushedFilter} searchParams={{ page, pushed }} />
+      <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
+        <PushedFilter current={pushedFilter} searchParams={{ page, pushed }} />
+        <ExportButton href={`/api/alternative-numbers/export${pushedFilter !== "all" ? `?pushed=${pushedFilter}` : ""}`} />
+      </div>
 
       {totalCount === 0 ? (
         <div className="rounded-xl border border-[#E6E6E6] bg-white py-16 text-center text-sm text-gray-500">

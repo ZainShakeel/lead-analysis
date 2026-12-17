@@ -6,6 +6,7 @@ import { PushStatus } from "@/components/PushStatus";
 import { EditableNote } from "@/components/EditableNote";
 import { BulkPushBar } from "@/components/BulkPushBar";
 import { useRowSelection } from "@/components/useRowSelection";
+import { LastActivity } from "@/components/LastActivity";
 
 export type TargetLeadRow = {
   id: string;
@@ -14,6 +15,7 @@ export type TargetLeadRow = {
   remark: string;
   notePushed: boolean;
   pushRequestedAt: string | null;
+  hasActivitySincePush: boolean | null;
   lead: { firstName: string | null; lastName: string | null; category: string; hubspotUrl: string };
 };
 
@@ -43,6 +45,7 @@ export function TargetLeadsTable({ rows }: { rows: TargetLeadRow[] }) {
               <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">Evidence</th>
               <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">Re-approach remark</th>
               <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">Note Pushed</th>
+              <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">Last Activity</th>
               <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">HubSpot</th>
             </tr>
           </thead>
@@ -79,6 +82,13 @@ export function TargetLeadsTable({ rows }: { rows: TargetLeadRow[] }) {
                       notePushed={r.notePushed}
                       pushRequestedAt={r.pushRequestedAt}
                       pushEndpoint={`/api/target-leads/${r.id}/push`}
+                    />
+                  </td>
+                  <td className="px-5 py-3">
+                    <LastActivity
+                      notePushed={r.notePushed}
+                      pushRequestedAt={r.pushRequestedAt}
+                      hasActivitySincePush={r.hasActivitySincePush}
                     />
                   </td>
                   <td className="px-5 py-3">
