@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { StatCard } from "@/components/StatCard";
 import { PageHeader } from "@/components/PageHeader";
 import { CategoryBarChart } from "@/components/charts/CategoryBarChart";
+import { AnalyticsOverview } from "@/components/charts/AnalyticsOverview";
 import { SourceBreakdownFilters } from "@/components/SourceBreakdownFilters";
 import { CATEGORY_LABELS } from "@/lib/categoryMap";
 import { sourceDbValueToLabel } from "@/lib/sourceLabels";
@@ -38,6 +39,7 @@ export default async function DashboardPage({
     reEngagementCount,
     conversionsCount,
     lastUpload,
+    leadDateRows,
   ] = await Promise.all([
     prisma.lead.groupBy({ by: ["category"], _count: { _all: true } }),
     prisma.lead.groupBy({ by: ["recentLeadSource"], _count: { _all: true } }),
@@ -52,6 +54,12 @@ export default async function DashboardPage({
     prisma.vendorReengagement.count(),
     prisma.conversion.count(),
     prisma.uploadSnapshot.findFirst({ orderBy: { uploadDate: "desc" } }),
+    prisma.lead.findMany({
+      where: { leadDate: { not: null } },
+      select: { leadDate: true },
+      orderBy: { leadDate: "desc" },
+      take: 5000,
+    }),
   ]);
 
   const categoryData = byCategory.map((row) => ({
@@ -83,6 +91,26 @@ export default async function DashboardPage({
   const vendorCategoryData = Array.from(vendorCategoryCounts.entries())
     .map(([name, count]) => ({ name, count }))
     .sort((a, b) => b.count - a.count);
+
+  const trendByDay = new Map<string, number>();
+  for (const row of leadDateRows) {
+    if (!row.leadDate) continue;
+    const day = row.leadDate.toISOString().slice(0, 10);
+    trendByDay.set(day, (trendByDay.get(day) ?? 0) + 1);
+  }
+  const trendData = Array.from(trendByDay.entries())
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .slice(-14)
+    .map(([day, count]) => ({
+      day: new Date(day).toLocaleDateString(undefined, { month: "short", day: "numeric" }),
+      count,
+    }));
+
+  const funnelData = [
+    { label: "Total", value: totalLeads },
+    { label: "Flagged", value: targetLeadsCount + altNumbersCount + reEngagementCount },
+    { label: "Converted", value: conversionsCount },
+  ];
 
   return (
     <div className="max-w-6xl mx-auto py-8 px-6 md:px-10">
@@ -125,84 +153,90 @@ export default async function DashboardPage({
           className="animate-dashboard-in rounded-2xl border border-[#E6E6E6] bg-white p-5 shadow-sm transition-shadow hover:shadow-md"
           style={{ animationDelay: "340ms" }}
         >
-          <h2 className="text-sm font-semibold text-[#072929] mb-3">Leads by Source</h2>
-          <CategoryBarChart data={sourceData} />
+          <h2 className="text-sm font-semibold text-[#072929] mb-3">Analytics Overview</h2>
+          <AnalyticsOverview statusSplit={categoryData} trend={trendData} funnel={funnelData} />
         </div>
       </div>
 
       <div
-        className="animate-dashboard-in mt-6 rounded-2xl border border-[#E6E6E6] bg-white p-5 shadow-sm"
+        className="animate-dashboard-in mt-6 mb-4"
         style={{ animationDelay: "400ms" }}
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <h2 className="text-sm font-semibold text-[#072929]">Recent Lead Source</h2>
-          <SourceBreakdownFilters
-            currentCategory={params.category ?? "all"}
-            currentFrom={params.from ?? ""}
-            currentTo={params.to ?? ""}
-          />
-        </div>
-        <div className="overflow-hidden rounded-xl border border-[#E6E6E6]">
-          <table className="min-w-full text-sm">
-            <thead className="bg-[#072929] text-left text-white/80">
-              <tr>
-                <th className="px-5 py-3 font-semibold text-xs uppercase tracking-wider">Source</th>
-                <th className="px-5 py-3 font-semibold text-xs uppercase tracking-wider text-right">Lead Count</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#F0F0EE]">
-              {sourceBreakdownData.length === 0 ? (
-                <tr>
-                  <td colSpan={2} className="px-5 py-6 text-center text-gray-500">
-                    No leads match this filter.
-                  </td>
-                </tr>
-              ) : (
-                sourceBreakdownData.map((row) => (
-                  <tr key={row.name} className="hover:bg-[#F7F9F5] transition-colors">
-                    <td className="px-5 py-2.5 font-medium text-[#072929]">{row.name}</td>
-                    <td className="px-5 py-2.5 text-right text-gray-600">{row.count}</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+        <SourceBreakdownFilters
+          currentCategory={params.category ?? "all"}
+          currentFrom={params.from ?? ""}
+          currentTo={params.to ?? ""}
+        />
       </div>
 
-      <div
-        className="animate-dashboard-in mt-6 rounded-2xl border border-[#E6E6E6] bg-white p-5 shadow-sm"
-        style={{ animationDelay: "460ms" }}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <h2 className="text-sm font-semibold text-[#072929]">Vendor Category</h2>
-          <span className="text-xs text-gray-500">From HubSpot &quot;SDR Vendor Category&quot; — same filters as above</span>
-        </div>
-        <div className="overflow-hidden rounded-xl border border-[#E6E6E6]">
-          <table className="min-w-full text-sm">
-            <thead className="bg-[#072929] text-left text-white/80">
-              <tr>
-                <th className="px-5 py-3 font-semibold text-xs uppercase tracking-wider">Category</th>
-                <th className="px-5 py-3 font-semibold text-xs uppercase tracking-wider text-right">Lead Count</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#F0F0EE]">
-              {vendorCategoryData.length === 0 ? (
+      <div className="grid md:grid-cols-2 gap-6">
+        <div
+          className="animate-dashboard-in rounded-2xl bg-[#072929] p-5 shadow-sm"
+          style={{ animationDelay: "420ms" }}
+        >
+          <h2 className="text-sm font-semibold text-white mb-4">Recent Lead Source</h2>
+          <div className="overflow-hidden rounded-xl">
+            <table className="min-w-full text-sm">
+              <thead className="text-left text-[#B1FA63]/90 border-b border-white/10">
                 <tr>
-                  <td colSpan={2} className="px-5 py-6 text-center text-gray-500">
-                    No vendor-category data yet. Make sure daily exports include the &quot;SDR Vendor Category&quot; column.
-                  </td>
+                  <th className="px-4 py-2.5 font-semibold text-xs uppercase tracking-wider">Source</th>
+                  <th className="px-4 py-2.5 font-semibold text-xs uppercase tracking-wider text-right">Lead Count</th>
                 </tr>
-              ) : (
-                vendorCategoryData.map((row) => (
-                  <tr key={row.name} className="hover:bg-[#F7F9F5] transition-colors">
-                    <td className="px-5 py-2.5 font-medium text-[#072929]">{row.name}</td>
-                    <td className="px-5 py-2.5 text-right text-gray-600">{row.count}</td>
+              </thead>
+              <tbody className="divide-y divide-white/10">
+                {sourceBreakdownData.length === 0 ? (
+                  <tr>
+                    <td colSpan={2} className="px-4 py-6 text-center text-white/60">
+                      No leads match this filter.
+                    </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                ) : (
+                  sourceBreakdownData.map((row) => (
+                    <tr key={row.name} className="hover:bg-white/5 transition-colors">
+                      <td className="px-4 py-2.5 font-medium text-white">{row.name}</td>
+                      <td className="px-4 py-2.5 text-right text-white/70">{row.count}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div
+          className="animate-dashboard-in rounded-2xl bg-white border-2 border-[#B1FA63] p-5 shadow-sm"
+          style={{ animationDelay: "460ms" }}
+        >
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-sm font-semibold text-[#072929]">Vendor Category</h2>
+            <span className="text-[11px] text-gray-400">HubSpot &quot;Category&quot;</span>
+          </div>
+          <div className="overflow-hidden rounded-xl">
+            <table className="min-w-full text-sm">
+              <thead className="text-left text-[#5f9132] border-b-2 border-[#B1FA63]/40">
+                <tr>
+                  <th className="px-4 py-2.5 font-semibold text-xs uppercase tracking-wider">Category</th>
+                  <th className="px-4 py-2.5 font-semibold text-xs uppercase tracking-wider text-right">Lead Count</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F0F0EE]">
+                {vendorCategoryData.length === 0 ? (
+                  <tr>
+                    <td colSpan={2} className="px-4 py-6 text-center text-gray-500">
+                      No vendor-category data yet. Make sure daily exports include the &quot;Category&quot; column.
+                    </td>
+                  </tr>
+                ) : (
+                  vendorCategoryData.map((row) => (
+                    <tr key={row.name} className="hover:bg-[#F7F9F5] transition-colors">
+                      <td className="px-4 py-2.5 font-medium text-[#072929]">{row.name}</td>
+                      <td className="px-4 py-2.5 text-right text-gray-600">{row.count}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     </div>
