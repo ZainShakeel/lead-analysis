@@ -37,6 +37,9 @@ yarn-error.log*
 # vercel
 .vercel
 
+# one-off migration data dumps — bulky, regenerable from the source Google Sheet
+scripts/migration-data/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
