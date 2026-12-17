@@ -1,0 +1,111 @@
+"use client";
+
+import { Badge } from "@/components/Badge";
+import { IconExternalLink } from "@/components/icons";
+import { PushStatus } from "@/components/PushStatus";
+import { EditableNote } from "@/components/EditableNote";
+import { BulkPushBar } from "@/components/BulkPushBar";
+import { useRowSelection } from "@/components/useRowSelection";
+
+export type AlternateNumberRow = {
+  id: string;
+  originalNumber: string | null;
+  alternateNumber: string;
+  source: string;
+  verificationStatus: string;
+  researchRemark: string;
+  notePushed: boolean;
+  pushRequestedAt: string | null;
+  lead: { firstName: string | null; lastName: string | null; hubspotUrl: string };
+};
+
+export function AlternativeNumbersTable({ rows }: { rows: AlternateNumberRow[] }) {
+  const selectableIds = rows.filter((r) => !r.notePushed && !r.pushRequestedAt).map((r) => r.id);
+  const { selectedIds, allSelected, toggleOne, toggleAll, clear, selected } = useRowSelection(selectableIds);
+
+  return (
+    <>
+      <BulkPushBar
+        selectedIds={selectedIds}
+        bulkPushEndpoint="/api/alternative-numbers/push-bulk"
+        onDone={clear}
+      />
+      <div className="overflow-x-auto rounded-xl border border-[#E6E6E6] bg-white shadow-sm">
+        <table className="min-w-full text-sm">
+          <thead className="bg-[#F7F9F5] text-left text-[#072929]/70">
+            <tr>
+              <th className="px-4 py-3 w-10">
+                <input
+                  type="checkbox"
+                  checked={allSelected}
+                  onChange={toggleAll}
+                  disabled={selectableIds.length === 0}
+                  className="h-4 w-4 rounded accent-[#072929]"
+                />
+              </th>
+              <th className="px-4 py-3 font-medium">Name</th>
+              <th className="px-4 py-3 font-medium">Original Number</th>
+              <th className="px-4 py-3 font-medium">Alternate Number</th>
+              <th className="px-4 py-3 font-medium">Source</th>
+              <th className="px-4 py-3 font-medium">Verification</th>
+              <th className="px-4 py-3 font-medium">Remark</th>
+              <th className="px-4 py-3 font-medium">Note Pushed</th>
+              <th className="px-4 py-3 font-medium">HubSpot</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#F0F0EE]">
+            {rows.map((r, i) => {
+              const canSelect = !r.notePushed && !r.pushRequestedAt;
+              return (
+                <tr key={r.id} className={i % 2 === 1 ? "bg-[#FBFBFA]" : undefined}>
+                  <td className="px-4 py-2.5">
+                    <input
+                      type="checkbox"
+                      checked={selected.has(r.id)}
+                      onChange={() => toggleOne(r.id)}
+                      disabled={!canSelect}
+                      className="h-4 w-4 rounded accent-[#072929] disabled:opacity-30"
+                    />
+                  </td>
+                  <td className="px-4 py-2.5 font-medium text-[#072929] whitespace-nowrap">
+                    {r.lead.firstName} {r.lead.lastName}
+                  </td>
+                  <td className="px-4 py-2.5 text-gray-600">{r.originalNumber ?? "—"}</td>
+                  <td className="px-4 py-2.5 font-medium text-[#072929]">{r.alternateNumber}</td>
+                  <td className="px-4 py-2.5">
+                    <Badge tone="neutral">{r.source}</Badge>
+                  </td>
+                  <td className="px-4 py-2.5 text-gray-600">{r.verificationStatus}</td>
+                  <td className="px-4 py-2.5">
+                    <EditableNote
+                      value={r.researchRemark}
+                      endpoint={`/api/alternative-numbers/${r.id}`}
+                      field="researchRemark"
+                    />
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <PushStatus
+                      notePushed={r.notePushed}
+                      pushRequestedAt={r.pushRequestedAt}
+                      pushEndpoint={`/api/alternative-numbers/${r.id}/push`}
+                    />
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <a
+                      href={r.lead.hubspotUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[#072929] font-medium hover:text-[#5f9132] whitespace-nowrap"
+                    >
+                      Open <IconExternalLink width={14} height={14} />
+                    </a>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}

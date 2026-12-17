@@ -1,8 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/PageHeader";
-import { Badge } from "@/components/Badge";
-import { IconExternalLink } from "@/components/icons";
-import { PushStatus } from "@/components/PushStatus";
+import { TargetLeadsTable, type TargetLeadRow } from "@/components/TargetLeadsTable";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +10,21 @@ export default async function TargetLeadsPage() {
     orderBy: { createdAt: "desc" },
     take: 200,
   });
+
+  const rows: TargetLeadRow[] = results.map((r) => ({
+    id: r.id,
+    verdict: r.verdict,
+    evidence: r.evidence,
+    remark: r.remark,
+    notePushed: r.notePushed,
+    pushRequestedAt: r.pushRequestedAt ? r.pushRequestedAt.toISOString() : null,
+    lead: {
+      firstName: r.lead.firstName,
+      lastName: r.lead.lastName,
+      category: r.lead.category,
+      hubspotUrl: r.lead.hubspotUrl,
+    },
+  }));
 
   return (
     <div className="max-w-6xl mx-auto py-8 px-6 md:px-10">
@@ -25,53 +38,7 @@ export default async function TargetLeadsPage() {
           No re-approach candidates yet.
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-[#E6E6E6] bg-white shadow-sm">
-          <table className="min-w-full text-sm">
-            <thead className="bg-[#F7F9F5] text-left text-[#072929]/70">
-              <tr>
-                <th className="px-4 py-3 font-medium">Name</th>
-                <th className="px-4 py-3 font-medium">Original Status</th>
-                <th className="px-4 py-3 font-medium">Verdict</th>
-                <th className="px-4 py-3 font-medium">Evidence</th>
-                <th className="px-4 py-3 font-medium">Re-approach remark</th>
-                <th className="px-4 py-3 font-medium">Note Pushed</th>
-                <th className="px-4 py-3 font-medium">HubSpot</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#F0F0EE]">
-              {results.map((r, i) => (
-                <tr key={r.id} className={i % 2 === 1 ? "bg-[#FBFBFA]" : undefined}>
-                  <td className="px-4 py-2.5 font-medium text-[#072929] whitespace-nowrap">
-                    {r.lead.firstName} {r.lead.lastName}
-                  </td>
-                  <td className="px-4 py-2.5 text-gray-600">{r.lead.category}</td>
-                  <td className="px-4 py-2.5">
-                    <Badge tone={r.verdict === "Invalid" ? "accent" : "neutral"}>{r.verdict}</Badge>
-                  </td>
-                  <td className="px-4 py-2.5 max-w-xs truncate text-gray-600">{r.evidence}</td>
-                  <td className="px-4 py-2.5 max-w-xs truncate text-gray-600">{r.remark}</td>
-                  <td className="px-4 py-2.5">
-                    <PushStatus
-                      notePushed={r.notePushed}
-                      pushRequestedAt={r.pushRequestedAt}
-                      pushEndpoint={`/api/target-leads/${r.id}/push`}
-                    />
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <a
-                      href={r.lead.hubspotUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[#072929] font-medium hover:text-[#5f9132] whitespace-nowrap"
-                    >
-                      Open <IconExternalLink width={14} height={14} />
-                    </a>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <TargetLeadsTable rows={rows} />
       )}
     </div>
   );
