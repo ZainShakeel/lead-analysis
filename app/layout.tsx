@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Sidebar } from "@/components/Sidebar";
+import { getCurrentUser } from "@/lib/currentUser";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -18,17 +19,23 @@ export const metadata: Metadata = {
   description: "Software Finder DG lead analysis dashboard",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const user = await getCurrentUser();
+
   return (
     <html
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-[#F7F9F5] text-[#072929]">
-        <div className="flex min-h-screen">
-          <Sidebar />
-          <main className="flex-1 min-w-0">{children}</main>
-        </div>
+        {user ? (
+          <div className="flex min-h-screen">
+            <Sidebar user={{ name: user.name, email: user.email }} />
+            <main className="flex-1 min-w-0">{children}</main>
+          </div>
+        ) : (
+          children
+        )}
       </body>
     </html>
   );

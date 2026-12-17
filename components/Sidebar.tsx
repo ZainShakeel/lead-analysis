@@ -58,7 +58,7 @@ function NavLink({
   );
 }
 
-export function Sidebar() {
+export function Sidebar({ user }: { user?: { name: string | null; email: string } | null }) {
   const pathname = usePathname();
 
   return (
@@ -99,7 +99,23 @@ export function Sidebar() {
         </div>
       </nav>
 
-      <div className="px-5 py-4 border-t border-white/10 text-[11px] text-white/35">
+      {user && (
+        <div className="px-5 py-3 border-t border-white/10">
+          <p className="text-xs text-white/70 truncate">{user.name ?? user.email}</p>
+          <button
+            onClick={async () => {
+              await fetch("/api/auth/logout", { method: "POST" });
+              // Full reload (not router.push) so no stale client state survives logout.
+              // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+              window.location.href = "/login";
+            }}
+            className="text-[11px] text-white/40 hover:text-white/70 mt-0.5"
+          >
+            Log out
+          </button>
+        </div>
+      )}
+      <div className="px-5 py-3 border-t border-white/10 text-[11px] text-white/35">
         Software Finder &copy; {new Date().getFullYear()}
       </div>
     </aside>
