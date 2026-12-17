@@ -2,20 +2,28 @@ import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/PageHeader";
 import { AlternativeNumbersTable, type AlternateNumberRow } from "@/components/AlternativeNumbersTable";
 import { Pagination, PAGE_SIZE } from "@/components/Pagination";
+import { PushedFilter } from "@/components/PushedFilter";
+import type { Prisma } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
 
 export default async function AlternativeNumbersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string }>;
+  searchParams: Promise<{ page?: string; pushed?: string }>;
 }) {
-  const { page } = await searchParams;
+  const { page, pushed } = await searchParams;
   const currentPage = Math.max(1, parseInt(page ?? "1", 10) || 1);
+  const pushedFilter: "all" | "yes" | "no" =
+    pushed === "yes" || pushed === "no" ? pushed : "all";
+
+  const where: Prisma.AlternateNumberWhereInput =
+    pushedFilter === "all" ? {} : { notePushed: pushedFilter === "yes" };
 
   const [totalCount, results] = await Promise.all([
-    prisma.alternateNumber.count(),
+    prisma.alternateNumber.count({ where }),
     prisma.alternateNumber.findMany({
+      where,
       include: { lead: true },
       orderBy: { createdAt: "desc" },
       skip: (currentPage - 1) * PAGE_SIZE,
@@ -46,9 +54,13 @@ export default async function AlternativeNumbersPage({
         subtitle={`Unresponsive leads, and NI leads with a number/contact issue, that have a researched alternate number. ${totalCount} lead(s).`}
       />
 
+      <PushedFilter current={pushedFilter} searchParams={{ page, pushed }} />
+
       {totalCount === 0 ? (
         <div className="rounded-xl border border-[#E6E6E6] bg-white py-16 text-center text-sm text-gray-500">
-          No alternate numbers found yet.
+          {pushedFilter === "all"
+            ? "No alternate numbers found yet."
+            : "No leads match this filter."}
         </div>
       ) : (
         <>
@@ -56,7 +68,7 @@ export default async function AlternativeNumbersPage({
           <Pagination
             currentPage={currentPage}
             totalCount={totalCount}
-            searchParams={{ page }}
+            searchParams={{ page, pushed }}
           />
         </>
       )}

@@ -2,20 +2,28 @@ import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/PageHeader";
 import { ReEngagementTable, type VendorReengagementRow } from "@/components/ReEngagementTable";
 import { Pagination, PAGE_SIZE } from "@/components/Pagination";
+import { PushedFilter } from "@/components/PushedFilter";
+import type { Prisma } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
 
 export default async function ReEngagementPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string }>;
+  searchParams: Promise<{ page?: string; pushed?: string }>;
 }) {
-  const { page } = await searchParams;
+  const { page, pushed } = await searchParams;
   const currentPage = Math.max(1, parseInt(page ?? "1", 10) || 1);
+  const pushedFilter: "all" | "yes" | "no" =
+    pushed === "yes" || pushed === "no" ? pushed : "all";
+
+  const where: Prisma.VendorReengagementWhereInput =
+    pushedFilter === "all" ? {} : { notePushed: pushedFilter === "yes" };
 
   const [totalCount, results] = await Promise.all([
-    prisma.vendorReengagement.count(),
+    prisma.vendorReengagement.count({ where }),
     prisma.vendorReengagement.findMany({
+      where,
       include: { lead: true },
       orderBy: { createdAt: "desc" },
       skip: (currentPage - 1) * PAGE_SIZE,
@@ -47,9 +55,13 @@ export default async function ReEngagementPage({
         subtitle={`Unapproved / Sent to QA / QA On Hold leads (analyzed after the Day+2 wait) that look re-approachable against a different vendor. ${totalCount} lead(s).`}
       />
 
+      <PushedFilter current={pushedFilter} searchParams={{ page, pushed }} />
+
       {totalCount === 0 ? (
         <div className="rounded-xl border border-[#E6E6E6] bg-white py-16 text-center text-sm text-gray-500">
-          No re-engagement opportunities yet.
+          {pushedFilter === "all"
+            ? "No re-engagement opportunities yet."
+            : "No leads match this filter."}
         </div>
       ) : (
         <>
@@ -57,7 +69,7 @@ export default async function ReEngagementPage({
           <Pagination
             currentPage={currentPage}
             totalCount={totalCount}
-            searchParams={{ page }}
+            searchParams={{ page, pushed }}
           />
         </>
       )}
