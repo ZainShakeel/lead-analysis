@@ -2,9 +2,11 @@
 
 import { useState, useMemo } from "react";
 
-// Shared selection state for bulk-select tables. `selectableIds` is the set
-// of ids allowed to be checked (rows already pushed/requested are excluded
-// by the caller before passing them in).
+// Shared selection state for bulk-select tables. `selectableIds` is the full
+// set of ids the checkbox/select-all UI operates on — selection is allowed
+// regardless of push status (e.g. so a "Pushed" filtered view can still be
+// selected and exported). Which of those selected rows can actually be
+// pushed is a separate concern handled by the caller (see BulkPushBar).
 export function useRowSelection(selectableIds: string[]) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
 

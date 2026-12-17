@@ -20,12 +20,18 @@ export type TargetLeadRow = {
 };
 
 export function TargetLeadsTable({ rows }: { rows: TargetLeadRow[] }) {
-  const selectableIds = rows.filter((r) => !r.notePushed && !r.pushRequestedAt).map((r) => r.id);
-  const { selectedIds, allSelected, toggleOne, toggleAll, clear, selected } = useRowSelection(selectableIds);
+  const allIds = rows.map((r) => r.id);
+  const pushableIds = rows.filter((r) => !r.notePushed && !r.pushRequestedAt).map((r) => r.id);
+  const { selectedIds, allSelected, toggleOne, toggleAll, clear, selected } = useRowSelection(allIds);
 
   return (
     <>
-      <BulkPushBar selectedIds={selectedIds} bulkPushEndpoint="/api/target-leads/push-bulk" onDone={clear} />
+      <BulkPushBar
+        selectedIds={selectedIds}
+        pushableIds={pushableIds}
+        bulkPushEndpoint="/api/target-leads/push-bulk"
+        onDone={clear}
+      />
       <div className="overflow-x-auto rounded-xl border border-[#E6E6E6] bg-white shadow-md shadow-[#072929]/[0.04]">
         <table className="min-w-full text-sm">
           <thead className="bg-[#072929] text-left text-white/80">
@@ -35,7 +41,7 @@ export function TargetLeadsTable({ rows }: { rows: TargetLeadRow[] }) {
                   type="checkbox"
                   checked={allSelected}
                   onChange={toggleAll}
-                  disabled={selectableIds.length === 0}
+                  disabled={allIds.length === 0}
                   className="h-4 w-4 rounded accent-[#B1FA63]"
                 />
               </th>
@@ -51,7 +57,6 @@ export function TargetLeadsTable({ rows }: { rows: TargetLeadRow[] }) {
           </thead>
           <tbody className="divide-y divide-[#F0F0EE]">
             {rows.map((r) => {
-              const canSelect = !r.notePushed && !r.pushRequestedAt;
               return (
                 <tr
                   key={r.id}
@@ -62,8 +67,7 @@ export function TargetLeadsTable({ rows }: { rows: TargetLeadRow[] }) {
                       type="checkbox"
                       checked={selected.has(r.id)}
                       onChange={() => toggleOne(r.id)}
-                      disabled={!canSelect}
-                      className="h-4 w-4 rounded accent-[#072929] disabled:opacity-30"
+                      className="h-4 w-4 rounded accent-[#072929]"
                     />
                   </td>
                   <td className="px-5 py-3 font-semibold text-[#072929] whitespace-nowrap">

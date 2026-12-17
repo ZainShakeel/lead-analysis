@@ -3,7 +3,10 @@ import { PageHeader } from "@/components/PageHeader";
 import { AlternativeNumbersTable, type AlternateNumberRow } from "@/components/AlternativeNumbersTable";
 import { Pagination, PAGE_SIZE } from "@/components/Pagination";
 import { PushedFilter } from "@/components/PushedFilter";
+import { DerivedTabFilters } from "@/components/DerivedTabFilters";
 import { ExportButton } from "@/components/ExportButton";
+import { SOURCE_LABEL_TO_DB_VALUE, type SourceOption } from "@/lib/sourceLabels";
+import { getVendorCategoryOptions } from "@/lib/vendorCategoryOptions";
 import type { Prisma } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
@@ -11,17 +14,27 @@ export const dynamic = "force-dynamic";
 export default async function AlternativeNumbersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string; pushed?: string }>;
+  searchParams: Promise<{ page?: string; pushed?: string; team?: string; category?: string }>;
 }) {
-  const { page, pushed } = await searchParams;
+  const { page, pushed, team, category } = await searchParams;
   const currentPage = Math.max(1, parseInt(page ?? "1", 10) || 1);
   const pushedFilter: "all" | "yes" | "no" =
     pushed === "yes" || pushed === "no" ? pushed : "all";
 
-  const where: Prisma.AlternateNumberWhereInput =
-    pushedFilter === "all" ? {} : { notePushed: pushedFilter === "yes" };
+  const leadWhere: Prisma.LeadWhereInput = {};
+  if (team) {
+    leadWhere.recentLeadSource = SOURCE_LABEL_TO_DB_VALUE[team as SourceOption] ?? team;
+  }
+  if (category) {
+    leadWhere.vendorCategory = { contains: category, mode: "insensitive" };
+  }
 
-  const [totalCount, results] = await Promise.all([
+  const where: Prisma.AlternateNumberWhereInput = {
+    ...(pushedFilter === "all" ? {} : { notePushed: pushedFilter === "yes" }),
+    ...(team || category ? { lead: leadWhere } : {}),
+  };
+
+  const [totalCount, results, categoryOptions] = await Promise.all([
     prisma.alternateNumber.count({ where }),
     prisma.alternateNumber.findMany({
       where,
@@ -30,6 +43,7 @@ export default async function AlternativeNumbersPage({
       skip: (currentPage - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
     }),
+    getVendorCategoryOptions(),
   ]);
 
   const rows: AlternateNumberRow[] = results.map((r) => ({
@@ -57,13 +71,22 @@ export default async function AlternativeNumbersPage({
       />
 
       <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
-        <PushedFilter current={pushedFilter} searchParams={{ page, pushed }} />
-        <ExportButton href={`/api/alternative-numbers/export${pushedFilter !== "all" ? `?pushed=${pushedFilter}` : ""}`} />
+        <div className="flex items-center flex-wrap gap-3">
+          <PushedFilter current={pushedFilter} searchParams={{ page, pushed, team, category }} />
+          <DerivedTabFilters categoryOptions={categoryOptions} />
+        </div>
+        <ExportButton
+          href={`/api/alternative-numbers/export?${new URLSearchParams({
+            ...(pushedFilter !== "all" ? { pushed: pushedFilter } : {}),
+            ...(team ? { team } : {}),
+            ...(category ? { category } : {}),
+          }).toString()}`}
+        />
       </div>
 
       {totalCount === 0 ? (
         <div className="rounded-xl border border-[#E6E6E6] bg-white py-16 text-center text-sm text-gray-500">
-          {pushedFilter === "all"
+          {pushedFilter === "all" && !team && !category
             ? "No alternate numbers found yet."
             : "No leads match this filter."}
         </div>
@@ -73,7 +96,7 @@ export default async function AlternativeNumbersPage({
           <Pagination
             currentPage={currentPage}
             totalCount={totalCount}
-            searchParams={{ page, pushed }}
+            searchParams={{ page, pushed, team, category }}
           />
         </>
       )}
