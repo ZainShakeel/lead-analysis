@@ -11,6 +11,8 @@
   },
   "dependencies": {
     "@prisma/client": "5.22.0",
+    "@types/bcryptjs": "^2.4.6",
+    "bcryptjs": "^3.0.3",
     "next": "16.5.2",
     "prisma": "5.22.0",
     "react": "19.3.1",
