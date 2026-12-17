@@ -6,7 +6,7 @@ import { SOURCE_OPTIONS } from "@/lib/sourceLabels";
 const fieldClass =
   "rounded-lg border border-[#E0E0E0] bg-white text-sm px-3 py-1.5 text-[#072929] focus:outline-none focus:ring-2 focus:ring-[#B1FA63] focus:border-transparent";
 
-export function LeadFilters() {
+export function LeadFilters({ categoryOptions = [] }: { categoryOptions?: string[] }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -19,26 +19,37 @@ export function LeadFilters() {
   }
 
   const activeSource = searchParams.get("source") ?? "";
+  const activeCategory = searchParams.get("vendorCategory") ?? "";
 
   return (
     <div className="flex flex-wrap items-center gap-3 mb-4">
-      <div className="inline-flex gap-1 rounded-lg border border-[#E0E0E0] bg-white p-1 shadow-sm">
-        {SOURCE_OPTIONS.map((s) => {
-          const isActive = activeSource === s;
-          return (
-            <button
-              key={s}
-              type="button"
-              onClick={() => setParam("source", isActive ? "" : s)}
-              className={`rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors ${
-                isActive ? "bg-[#072929] text-white" : "text-[#072929]/70 hover:bg-[#F7F9F5]"
-              }`}
-            >
-              {s}
-            </button>
-          );
-        })}
-      </div>
+      <select
+        className={fieldClass}
+        value={activeSource}
+        onChange={(e) => setParam("source", e.target.value)}
+      >
+        <option value="">All Teams</option>
+        {SOURCE_OPTIONS.map((s) => (
+          <option key={s} value={s}>
+            {s}
+          </option>
+        ))}
+      </select>
+
+      {categoryOptions.length > 0 && (
+        <select
+          className={fieldClass}
+          value={activeCategory}
+          onChange={(e) => setParam("vendorCategory", e.target.value)}
+        >
+          <option value="">All Categories</option>
+          {categoryOptions.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+      )}
 
       <input
         type="text"

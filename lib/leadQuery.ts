@@ -7,6 +7,7 @@ export interface LeadSearchParams {
   from?: string;
   to?: string;
   page?: string;
+  vendorCategory?: string;
 }
 
 export function buildLeadWhere(params: LeadSearchParams): Prisma.LeadWhereInput {
@@ -24,6 +25,12 @@ export function buildLeadWhere(params: LeadSearchParams): Prisma.LeadWhereInput 
     where.leadDate = {};
     if (params.from) where.leadDate.gte = new Date(params.from);
     if (params.to) where.leadDate.lte = new Date(params.to);
+  }
+  // vendorCategory can hold multiple ";"-joined tags per lead (e.g.
+  // "HR;Payroll") — `contains` matches any lead whose tag list includes
+  // the selected one, without needing to split/compare arrays in SQL.
+  if (params.vendorCategory) {
+    where.vendorCategory = { contains: params.vendorCategory, mode: "insensitive" };
   }
 
   return where;

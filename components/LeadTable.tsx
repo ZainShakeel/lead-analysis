@@ -1,11 +1,14 @@
 import type { Lead } from "@prisma/client";
-import { CategoryBadge } from "@/components/Badge";
 import { IconExternalLink } from "@/components/icons";
 
-// Lean 7-column view used by the 6 base category tabs (NI, NQL, Unresponsive,
+// Lean view used by the 6 base category tabs (NI, NQL, Unresponsive,
 // Sent to QA, QA On Hold, Unapproved). The 3 derived tabs (Target Leads,
 // Alternative Numbers, Re-Engagement) render their own tables with
 // analysis-specific columns instead of this one.
+//
+// Contact Owner and Category columns are intentionally omitted: Category is
+// always implied by which tab you're viewing (redundant to repeat on every
+// row), and Contact Owner was dropped at the user's request.
 export function LeadTable({ leads }: { leads: Lead[] }) {
   if (leads.length === 0) {
     return (
@@ -25,8 +28,6 @@ export function LeadTable({ leads }: { leads: Lead[] }) {
             <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">HubSpot Link</th>
             <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">Email</th>
             <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">Phone Number</th>
-            <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">Contact Owner</th>
-            <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">Category</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-[#F0F0EE]">
@@ -53,10 +54,6 @@ export function LeadTable({ leads }: { leads: Lead[] }) {
               </td>
               <td className="px-5 py-3.5 text-gray-600">{lead.email ?? "—"}</td>
               <td className="px-5 py-3.5 text-gray-600">{lead.phone ?? "—"}</td>
-              <td className="px-5 py-3.5 text-gray-600">{lead.contactOwner ?? "—"}</td>
-              <td className="px-5 py-3.5">
-                <CategoryBadge category={lead.category} />
-              </td>
             </tr>
           ))}
         </tbody>

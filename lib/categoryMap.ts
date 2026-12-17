@@ -37,6 +37,10 @@ export const CATEGORY_SLUGS: Record<LeadCategory, string> = {
   Unapproved: "unapproved",
 };
 
+export const SLUG_TO_CATEGORY: Record<string, LeadCategory> = Object.fromEntries(
+  (Object.entries(CATEGORY_SLUGS) as [LeadCategory, string][]).map(([category, slug]) => [slug, category])
+);
+
 export function hubspotUrlFor(recordId: string): string {
   return `https://app.hubspot.com/contacts/6107502/record/0-1/${recordId}`;
 }

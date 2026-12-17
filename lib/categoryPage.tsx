@@ -4,6 +4,8 @@ import { LeadTable } from "@/components/LeadTable";
 import { LeadFilters } from "@/components/LeadFilters";
 import { PageHeader } from "@/components/PageHeader";
 import { Pagination, PAGE_SIZE } from "@/components/Pagination";
+import { ExportButton } from "@/components/ExportButton";
+import { CATEGORY_SLUGS } from "@/lib/categoryMap";
 import type { LeadCategory } from "@prisma/client";
 
 // Shared renderer for the 6 base category tabs. Each route's page.tsx is a
@@ -23,7 +25,7 @@ export async function renderCategoryPage(
 
   const currentPage = Math.max(1, parseInt(searchParams.page ?? "1", 10) || 1);
 
-  const [totalCount, leads] = await Promise.all([
+  const [totalCount, leads, vendorCategoryRows] = await Promise.all([
     prisma.lead.count({ where }),
     prisma.lead.findMany({
       where,
@@ -31,12 +33,36 @@ export async function renderCategoryPage(
       skip: (currentPage - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
     }),
+    prisma.lead.findMany({
+      where: { vendorCategory: { not: null } },
+      select: { vendorCategory: true },
+      distinct: ["vendorCategory"],
+    }),
   ]);
+
+  const categoryOptions = Array.from(
+    new Set(
+      vendorCategoryRows.flatMap((row) =>
+        (row.vendorCategory ?? "").split(";").map((t) => t.trim()).filter(Boolean)
+      )
+    )
+  ).sort();
+
+  const exportQuery = new URLSearchParams();
+  for (const key of ["source", "owner", "from", "to", "vendorCategory"] as const) {
+    const value = searchParams[key];
+    if (value) exportQuery.set(key, value);
+  }
+  const exportQs = exportQuery.toString();
+  const exportHref = `/api/leads/${CATEGORY_SLUGS[category]}/export${exportQs ? `?${exportQs}` : ""}`;
 
   return (
     <div className="max-w-6xl mx-auto py-8 px-6 md:px-10">
       <PageHeader title={title} subtitle={`${totalCount} lead(s)`} />
-      <LeadFilters />
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <LeadFilters categoryOptions={categoryOptions} />
+        <ExportButton href={exportHref} />
+      </div>
       <LeadTable leads={leads} />
       <Pagination
         currentPage={currentPage}
