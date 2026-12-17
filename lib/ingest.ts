@@ -74,7 +74,7 @@ export async function ingestUpload(buffer: Buffer, fileName: string): Promise<In
         phone: pick(row, "Phone Number", "Phone"),
         category,
         recentLeadSource: pick(row, "Recent Lead Source", "Lead Source"),
-        vendorCategory: pick(row, "SDR Vendor Category", "Vendor Category"),
+        vendorCategory: pick(row, "Category", "SDR Vendor Category", "Vendor Category"),
         leadDate: parseDate(pick(row, "Lead Date", "Create Date")),
         contactOwner: pick(row, "Contact Owner", "Owner"),
         notesForLeadHealth: pick(row, "Notes for Lead Health"),
