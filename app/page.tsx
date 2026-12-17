@@ -3,6 +3,7 @@ import { StatCard } from "@/components/StatCard";
 import { PageHeader } from "@/components/PageHeader";
 import { CategoryBarChart } from "@/components/charts/CategoryBarChart";
 import { CATEGORY_LABELS } from "@/lib/categoryMap";
+import { sourceDbValueToLabel } from "@/lib/sourceLabels";
 import type { LeadCategory } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +26,7 @@ export default async function DashboardPage() {
   }));
 
   const sourceData = bySource.map((row) => ({
-    name: row.recentLeadSource ?? "Unknown",
+    name: sourceDbValueToLabel(row.recentLeadSource),
     count: row._count._all,
   }));
 

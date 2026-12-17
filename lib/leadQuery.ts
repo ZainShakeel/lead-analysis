@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { SOURCE_LABEL_TO_DB_VALUE, type SourceOption } from "@/lib/sourceLabels";
 
 export interface LeadSearchParams {
   source?: string;
@@ -11,7 +12,13 @@ export interface LeadSearchParams {
 export function buildLeadWhere(params: LeadSearchParams): Prisma.LeadWhereInput {
   const where: Prisma.LeadWhereInput = {};
 
-  if (params.source) where.recentLeadSource = params.source;
+  // `source` arrives as the UI's short label (e.g. "CP") — map it to the
+  // actual DB value ("Channel Partner") before querying, since the two
+  // differ for Channel Partner. Falls back to the raw value if it's not
+  // one of the known options, so no filter silently disappears.
+  if (params.source) {
+    where.recentLeadSource = SOURCE_LABEL_TO_DB_VALUE[params.source as SourceOption] ?? params.source;
+  }
   if (params.owner) where.contactOwner = { contains: params.owner, mode: "insensitive" };
   if (params.from || params.to) {
     where.leadDate = {};
