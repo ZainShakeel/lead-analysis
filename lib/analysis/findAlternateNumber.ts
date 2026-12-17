@@ -18,6 +18,14 @@ export interface AlternateNumberResult {
  *
  * TODO: no HubSpot writes happen here — this only researches a number,
  * it does not write it back into HubSpot.
+ *
+ * TODO: whatever code eventually creates the AlternateNumber row from this
+ * result must set `researchRemark` to the exact note text that will be
+ * posted to HubSpot when the push-queue is processed:
+ *   `@${lead.contactOwner} Number updated! ${result.number} @Umer Faraz @Khawaja Muhammad Yussaf`
+ * (exact spellings — "Umer Faraz", "Khawaja Muhammad Yussaf" — are confirmed,
+ * do not alter). The user can still edit this via the EditableNote UI before
+ * pushing; this is just the default.
  */
 export async function findAlternateNumber(
   lead: Lead
