@@ -1,7 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { StatCard } from "@/components/StatCard";
 import { PageHeader } from "@/components/PageHeader";
-import { CategoryBarChart } from "@/components/charts/CategoryBarChart";
 import { AnalyticsOverview } from "@/components/charts/AnalyticsOverview";
 import { SourceBreakdownFilters } from "@/components/SourceBreakdownFilters";
 import { CATEGORY_LABELS } from "@/lib/categoryMap";
@@ -30,7 +29,6 @@ export default async function DashboardPage({
 
   const [
     byCategory,
-    bySource,
     bySourceFiltered,
     vendorCategoryRows,
     totalLeads,
@@ -42,7 +40,6 @@ export default async function DashboardPage({
     leadDateRows,
   ] = await Promise.all([
     prisma.lead.groupBy({ by: ["category"], _count: { _all: true } }),
-    prisma.lead.groupBy({ by: ["recentLeadSource"], _count: { _all: true } }),
     prisma.lead.groupBy({ by: ["recentLeadSource"], where: breakdownWhere, _count: { _all: true } }),
     prisma.lead.findMany({
       where: { ...breakdownWhere, vendorCategory: { not: null } },
@@ -66,13 +63,6 @@ export default async function DashboardPage({
     name: CATEGORY_LABELS[row.category as LeadCategory],
     count: row._count._all,
   }));
-
-  const sourceData = bySource
-    .map((row) => ({
-      name: sourceDbValueToLabel(row.recentLeadSource),
-      count: row._count._all,
-    }))
-    .sort((a, b) => b.count - a.count);
 
   const sourceBreakdownData = bySourceFiltered
     .map((row) => ({
@@ -125,15 +115,15 @@ export default async function DashboardPage({
 
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-8">
         {[
-          { label: "Total Leads", value: totalLeads, accent: "#072929" },
+          { label: "Total Leads", value: totalLeads, accent: "#8FD6FF" },
           { label: "Target Leads", value: targetLeadsCount, accent: "#B1FA63" },
           { label: "Alternative Numbers", value: altNumbersCount, accent: "#FE7733" },
-          { label: "Re-Engagement", value: reEngagementCount, accent: "#2F2B3D" },
-          { label: "Conversions", value: conversionsCount, accent: "#5f9132" },
+          { label: "Re-Engagement", value: reEngagementCount, accent: "#C9A8FF" },
+          { label: "Conversions", value: conversionsCount, accent: "#FFD166" },
         ].map((card, i) => (
           <div
             key={card.label}
-            className="animate-dashboard-in transition-transform duration-200 hover:-translate-y-0.5"
+            className="animate-dashboard-in transition-transform duration-300 hover:-translate-y-1 hover:scale-[1.02]"
             style={{ animationDelay: `${i * 60}ms` }}
           >
             <StatCard label={card.label} value={card.value} accent={card.accent} />
@@ -143,11 +133,35 @@ export default async function DashboardPage({
 
       <div className="grid md:grid-cols-2 gap-6">
         <div
-          className="animate-dashboard-in rounded-2xl border border-[#E6E6E6] bg-white p-5 shadow-sm transition-shadow hover:shadow-md"
-          style={{ animationDelay: "280ms" }}
+          className="animate-dashboard-in rounded-2xl p-5 shadow-sm transition-shadow hover:shadow-md"
+          style={{
+            animationDelay: "280ms",
+            background: "linear-gradient(180deg, #FAFBF7 0%, #F3F6EE 100%)",
+            border: "1px solid #E3EEDA",
+          }}
         >
-          <h2 className="text-sm font-semibold text-[#072929] mb-3">Leads by Status</h2>
-          <CategoryBarChart data={categoryData} />
+          <h2 className="text-sm font-semibold text-[#072929] mb-4">Leads by Status</h2>
+          <div className="space-y-3">
+            {(() => {
+              const max = Math.max(1, ...categoryData.map((c) => c.count));
+              const colors = ["#072929", "#B1FA63", "#FE7733", "#2F2B3D", "#5f9132", "#9abf14"];
+              return categoryData.map((row, i) => (
+                <div key={row.name} className="flex items-center gap-3">
+                  <span className="w-24 shrink-0 text-xs font-medium text-[#072929]/80">{row.name}</span>
+                  <div className="flex-1 h-3 rounded-full bg-white border border-[#E3EEDA] overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all duration-500"
+                      style={{
+                        width: `${(row.count / max) * 100}%`,
+                        backgroundColor: colors[i % colors.length],
+                      }}
+                    />
+                  </div>
+                  <span className="w-12 text-right text-sm font-semibold text-[#072929]">{row.count}</span>
+                </div>
+              ));
+            })()}
+          </div>
         </div>
         <div
           className="animate-dashboard-in rounded-2xl border border-[#E6E6E6] bg-white p-5 shadow-sm transition-shadow hover:shadow-md"

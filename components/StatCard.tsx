@@ -1,21 +1,43 @@
 export function StatCard({
   label,
   value,
-  accent = "#072929",
+  accent = "#B1FA63",
 }: {
   label: string;
   value: number | string;
   accent?: string;
 }) {
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-[#E6E6E6] bg-white p-5 shadow-sm">
+    <div
+      className="group relative overflow-hidden rounded-2xl p-5 shadow-lg transition-transform duration-300"
+      style={{
+        background: "linear-gradient(145deg, #0B3B3B 0%, #072929 55%, #041818 100%)",
+      }}
+    >
+      {/* glow orb */}
       <span
-        className="absolute left-0 top-0 h-full w-1"
+        className="pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full blur-2xl opacity-40 transition-opacity duration-300 group-hover:opacity-60"
         style={{ backgroundColor: accent }}
         aria-hidden
       />
-      <p className="text-sm text-gray-500">{label}</p>
-      <p className="text-3xl font-semibold mt-1.5 text-[#072929]">{value}</p>
+      {/* subtle glass sheen */}
+      <span
+        className="pointer-events-none absolute inset-0 rounded-2xl bg-gradient-to-br from-white/[0.06] to-transparent"
+        aria-hidden
+      />
+      <span
+        className="absolute left-0 top-0 h-full w-[3px] rounded-l-2xl"
+        style={{ backgroundColor: accent, boxShadow: `0 0 12px ${accent}` }}
+        aria-hidden
+      />
+
+      <p className="relative text-xs font-medium uppercase tracking-wider text-white/55">{label}</p>
+      <p
+        className="relative text-3xl font-bold mt-2 text-white"
+        style={{ textShadow: `0 0 18px ${accent}33` }}
+      >
+        {value}
+      </p>
     </div>
   );
 }
