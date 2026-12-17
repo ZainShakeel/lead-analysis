@@ -23,7 +23,10 @@ export const theme = {
     neutral: "#6b7280",
   },
   logo: {
-    src: "https://legacy-media.softwarefinder.com/sf_logo_new_2_2_2420744421.svg",
+    // Saved locally (public/sf-logo.svg) from Software Finder's real CDN
+    // asset — its native fills are lime (#B1FA63) + white, so it already
+    // reads well on the dark sidebar without any color-stripping filter.
+    src: "/sf-logo.svg",
     alt: "Software Finder",
   },
 };

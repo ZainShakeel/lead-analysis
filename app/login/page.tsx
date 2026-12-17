@@ -45,7 +45,7 @@ function LoginForm() {
       <div className="w-full max-w-sm">
         <div className="flex justify-center mb-8">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={theme.logo.src} alt={theme.logo.alt} className="h-7 w-auto brightness-0 invert" />
+          <img src={theme.logo.src} alt={theme.logo.alt} className="h-9 w-auto" />
         </div>
 
         <form

@@ -19,3 +19,26 @@ body {
   background: var(--background);
   color: var(--foreground);
 }
+
+/* Subtle entrance animation for dashboard cards — kept restrained (short
+   duration, small translate) per explicit prior feedback against clutter. */
+@keyframes dashboard-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-dashboard-in {
+  animation: dashboard-in 0.35s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-dashboard-in {
+    animation: none;
+  }
+}
