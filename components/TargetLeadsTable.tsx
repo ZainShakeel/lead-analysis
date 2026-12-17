@@ -24,34 +24,37 @@ export function TargetLeadsTable({ rows }: { rows: TargetLeadRow[] }) {
   return (
     <>
       <BulkPushBar selectedIds={selectedIds} bulkPushEndpoint="/api/target-leads/push-bulk" onDone={clear} />
-      <div className="overflow-x-auto rounded-xl border border-[#E6E6E6] bg-white shadow-sm">
+      <div className="overflow-x-auto rounded-xl border border-[#E6E6E6] bg-white shadow-md shadow-[#072929]/[0.04]">
         <table className="min-w-full text-sm">
-          <thead className="bg-[#F7F9F5] text-left text-[#072929]/70">
+          <thead className="bg-[#072929] text-left text-white/80">
             <tr>
-              <th className="px-4 py-3 w-10">
+              <th className="px-5 py-3.5 w-10">
                 <input
                   type="checkbox"
                   checked={allSelected}
                   onChange={toggleAll}
                   disabled={selectableIds.length === 0}
-                  className="h-4 w-4 rounded accent-[#072929]"
+                  className="h-4 w-4 rounded accent-[#B1FA63]"
                 />
               </th>
-              <th className="px-4 py-3 font-medium">Name</th>
-              <th className="px-4 py-3 font-medium">Original Status</th>
-              <th className="px-4 py-3 font-medium">Verdict</th>
-              <th className="px-4 py-3 font-medium">Evidence</th>
-              <th className="px-4 py-3 font-medium">Re-approach remark</th>
-              <th className="px-4 py-3 font-medium">Note Pushed</th>
-              <th className="px-4 py-3 font-medium">HubSpot</th>
+              <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">Name</th>
+              <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">Original Status</th>
+              <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">Verdict</th>
+              <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">Evidence</th>
+              <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">Re-approach remark</th>
+              <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">Note Pushed</th>
+              <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">HubSpot</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#F0F0EE]">
-            {rows.map((r, i) => {
+            {rows.map((r) => {
               const canSelect = !r.notePushed && !r.pushRequestedAt;
               return (
-                <tr key={r.id} className={i % 2 === 1 ? "bg-[#FBFBFA]" : undefined}>
-                  <td className="px-4 py-2.5">
+                <tr
+                  key={r.id}
+                  className="border-l-[3px] border-l-transparent hover:border-l-[#B1FA63] hover:bg-[#F7F9F5] transition-colors"
+                >
+                  <td className="px-5 py-3">
                     <input
                       type="checkbox"
                       checked={selected.has(r.id)}
@@ -60,25 +63,25 @@ export function TargetLeadsTable({ rows }: { rows: TargetLeadRow[] }) {
                       className="h-4 w-4 rounded accent-[#072929] disabled:opacity-30"
                     />
                   </td>
-                  <td className="px-4 py-2.5 font-medium text-[#072929] whitespace-nowrap">
+                  <td className="px-5 py-3 font-semibold text-[#072929] whitespace-nowrap">
                     {r.lead.firstName} {r.lead.lastName}
                   </td>
-                  <td className="px-4 py-2.5 text-gray-600">{r.lead.category}</td>
-                  <td className="px-4 py-2.5">
+                  <td className="px-5 py-3 text-gray-600">{r.lead.category}</td>
+                  <td className="px-5 py-3">
                     <Badge tone={r.verdict === "Invalid" ? "accent" : "neutral"}>{r.verdict}</Badge>
                   </td>
-                  <td className="px-4 py-2.5 max-w-xs truncate text-gray-600">{r.evidence}</td>
-                  <td className="px-4 py-2.5">
+                  <td className="px-5 py-3 max-w-xs truncate text-gray-600">{r.evidence}</td>
+                  <td className="px-5 py-3">
                     <EditableNote value={r.remark} endpoint={`/api/target-leads/${r.id}`} field="remark" />
                   </td>
-                  <td className="px-4 py-2.5">
+                  <td className="px-5 py-3">
                     <PushStatus
                       notePushed={r.notePushed}
                       pushRequestedAt={r.pushRequestedAt}
                       pushEndpoint={`/api/target-leads/${r.id}/push`}
                     />
                   </td>
-                  <td className="px-4 py-2.5">
+                  <td className="px-5 py-3">
                     <a
                       href={r.lead.hubspotUrl}
                       target="_blank"

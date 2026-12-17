@@ -15,7 +15,7 @@ const CATEGORY_STYLES: Record<LeadCategory, string> = {
 export function CategoryBadge({ category }: { category: LeadCategory }) {
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${CATEGORY_STYLES[category]}`}
+      className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset ring-black/[0.04] ${CATEGORY_STYLES[category]}`}
     >
       {CATEGORY_LABELS[category]}
     </span>
@@ -37,7 +37,9 @@ export function Badge({
     success: "bg-[#E7F3DD] text-[#3C6B10]",
   };
   return (
-    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${tones[tone]}`}>
+    <span
+      className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset ring-black/[0.04] ${tones[tone]}`}
+    >
       {children}
     </span>
   );

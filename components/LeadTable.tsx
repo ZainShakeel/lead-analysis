@@ -16,29 +16,32 @@ export function LeadTable({ leads }: { leads: Lead[] }) {
   }
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-[#E6E6E6] bg-white shadow-sm">
+    <div className="overflow-x-auto rounded-xl border border-[#E6E6E6] bg-white shadow-md shadow-[#072929]/[0.04]">
       <table className="min-w-full text-sm">
-        <thead className="bg-[#F7F9F5] text-left text-[#072929]/70">
+        <thead className="bg-[#072929] text-left text-white/80">
           <tr>
-            <th className="px-4 py-3 font-medium">Lead Date</th>
-            <th className="px-4 py-3 font-medium">Full Name</th>
-            <th className="px-4 py-3 font-medium">HubSpot Link</th>
-            <th className="px-4 py-3 font-medium">Email</th>
-            <th className="px-4 py-3 font-medium">Phone Number</th>
-            <th className="px-4 py-3 font-medium">Contact Owner</th>
-            <th className="px-4 py-3 font-medium">Category</th>
+            <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">Lead Date</th>
+            <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">Full Name</th>
+            <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">HubSpot Link</th>
+            <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">Email</th>
+            <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">Phone Number</th>
+            <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">Contact Owner</th>
+            <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">Category</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-[#F0F0EE]">
           {leads.map((lead) => (
-            <tr key={lead.id} className="hover:bg-[#F7F9F5] transition-colors">
-              <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
+            <tr
+              key={lead.id}
+              className="group border-l-[3px] border-l-transparent hover:border-l-[#B1FA63] hover:bg-[#F7F9F5] transition-colors"
+            >
+              <td className="px-5 py-3.5 text-gray-600 whitespace-nowrap">
                 {lead.leadDate ? new Date(lead.leadDate).toLocaleDateString() : "—"}
               </td>
-              <td className="px-4 py-3 whitespace-nowrap font-medium text-[#072929]">
+              <td className="px-5 py-3.5 whitespace-nowrap font-semibold text-[#072929]">
                 {lead.firstName} {lead.lastName}
               </td>
-              <td className="px-4 py-3">
+              <td className="px-5 py-3.5">
                 <a
                   href={lead.hubspotUrl}
                   target="_blank"
@@ -48,10 +51,10 @@ export function LeadTable({ leads }: { leads: Lead[] }) {
                   Open <IconExternalLink width={14} height={14} />
                 </a>
               </td>
-              <td className="px-4 py-3 text-gray-600">{lead.email ?? "—"}</td>
-              <td className="px-4 py-3 text-gray-600">{lead.phone ?? "—"}</td>
-              <td className="px-4 py-3 text-gray-600">{lead.contactOwner ?? "—"}</td>
-              <td className="px-4 py-3">
+              <td className="px-5 py-3.5 text-gray-600">{lead.email ?? "—"}</td>
+              <td className="px-5 py-3.5 text-gray-600">{lead.phone ?? "—"}</td>
+              <td className="px-5 py-3.5 text-gray-600">{lead.contactOwner ?? "—"}</td>
+              <td className="px-5 py-3.5">
                 <CategoryBadge category={lead.category} />
               </td>
             </tr>
