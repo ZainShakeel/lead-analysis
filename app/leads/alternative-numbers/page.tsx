@@ -21,7 +21,11 @@ export default async function AlternativeNumbersPage({
   const pushedFilter: "all" | "yes" | "no" =
     pushed === "yes" || pushed === "no" ? pushed : "all";
 
-  const leadWhere: Prisma.LeadWhereInput = {};
+  // Leads whose research concluded "no number found" or "DNC" move to the
+  // Lead Nurturing stage — exclude them here so a lead never shows in both
+  // tabs at once (the AlternateNumber row itself stays, Lead Nurturing
+  // reads it for the reason).
+  const leadWhere: Prisma.LeadWhereInput = { stage: { not: "LeadNurturing" } };
   if (team) {
     leadWhere.recentLeadSource = SOURCE_LABEL_TO_DB_VALUE[team as SourceOption] ?? team;
   }
@@ -31,7 +35,7 @@ export default async function AlternativeNumbersPage({
 
   const where: Prisma.AlternateNumberWhereInput = {
     ...(pushedFilter === "all" ? {} : { notePushed: pushedFilter === "yes" }),
-    ...(team || category ? { lead: leadWhere } : {}),
+    lead: leadWhere,
   };
 
   const [totalCount, results, categoryOptions] = await Promise.all([

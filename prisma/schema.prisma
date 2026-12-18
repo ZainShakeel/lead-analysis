@@ -47,6 +47,10 @@ enum LeadStage {
   TargetLeads
   AlternativeNumbers
   ReEngagement
+  // Alternative Number research concluded the lead has no findable number,
+  // or the only number found is DNC-listed — not callable, so it moves to
+  // a slower-cadence nurture track instead of staying in active outreach.
+  LeadNurturing
   Resolved
 }
 

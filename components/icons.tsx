@@ -118,3 +118,11 @@ export const IconActivity = (p: SVGProps<SVGSVGElement>) => (
     <path d="M3 12h4l2-7 4 14 2-7h6" />
   </Icon>
 );
+
+export const IconSprout = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M12 21V12" />
+    <path d="M12 12c0-4 3-6 7-6 0 4-3 6-7 6Z" />
+    <path d="M12 12c0-3-2.5-5-6-5 0 3.5 2.5 5 6 5Z" />
+  </Icon>
+);
