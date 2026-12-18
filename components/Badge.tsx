@@ -25,9 +25,11 @@ export function CategoryBadge({ category }: { category: LeadCategory }) {
 export function Badge({
   children,
   tone = "neutral",
+  title,
 }: {
   children: React.ReactNode;
   tone?: "neutral" | "accent" | "warning" | "danger" | "success";
+  title?: string;
 }) {
   const tones: Record<string, string> = {
     neutral: "bg-[#F4F2F0] text-[#072929]",
@@ -38,7 +40,8 @@ export function Badge({
   };
   return (
     <span
-      className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset ring-black/[0.04] ${tones[tone]}`}
+      title={title}
+      className={`inline-flex items-center whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset ring-black/[0.04] ${tones[tone]}`}
     >
       {children}
     </span>

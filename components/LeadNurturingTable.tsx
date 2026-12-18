@@ -46,9 +46,13 @@ export function LeadNurturingTable({ rows }: { rows: LeadNurturingRow[] }) {
               <td className="px-5 py-3 text-gray-600">{r.phone ?? "—"}</td>
               <td className="px-5 py-3">
                 {r.reason === "dnc" ? (
-                  <Badge tone="danger">DNC — Do Not Call</Badge>
+                  <Badge tone="danger" title="Do Not Call — DNC registry listed">
+                    DNC
+                  </Badge>
                 ) : (
-                  <Badge tone="neutral">No Number Found</Badge>
+                  <Badge tone="neutral" title="No Found Alternate">
+                    NFA
+                  </Badge>
                 )}
               </td>
               <td className="px-5 py-3 text-gray-600">{r.originalNumber ?? "—"}</td>

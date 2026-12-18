@@ -84,6 +84,17 @@ export function Sidebar({ user }: { user?: { name: string | null; email: string 
       <nav className="flex-1 px-3 py-4 space-y-6">
         <div>
           <p className="px-3 text-[11px] font-semibold uppercase tracking-wide text-white/35 mb-1.5">
+            Analysis
+          </p>
+          <div className="space-y-0.5">
+            {DERIVED_TABS.map((t) => (
+              <NavLink key={t.href} {...t} active={pathname === t.href} />
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <p className="px-3 text-[11px] font-semibold uppercase tracking-wide text-white/35 mb-1.5">
             Categories
           </p>
           <div className="space-y-0.5">
@@ -94,17 +105,6 @@ export function Sidebar({ user }: { user?: { name: string | null; email: string 
               active={pathname === "/leads/conversions"}
             />
             {BASE_TABS.map((t) => (
-              <NavLink key={t.href} {...t} active={pathname === t.href} />
-            ))}
-          </div>
-        </div>
-
-        <div>
-          <p className="px-3 text-[11px] font-semibold uppercase tracking-wide text-white/35 mb-1.5">
-            Analysis
-          </p>
-          <div className="space-y-0.5">
-            {DERIVED_TABS.map((t) => (
               <NavLink key={t.href} {...t} active={pathname === t.href} />
             ))}
           </div>
