@@ -43,9 +43,23 @@ function LoginForm() {
       style={{ backgroundColor: theme.brand.primary }}
     >
       <div className="w-full max-w-sm">
-        <div className="flex justify-center mb-8">
+        <div className="flex items-center justify-center gap-2.5 mb-8">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={theme.logo.src} alt={theme.logo.alt} className="h-9 w-auto" />
+          <img
+            src="/sf-logo-icon.svg"
+            alt=""
+            width={28}
+            height={36}
+            className="h-9 w-auto animate-[spin_4s_linear_infinite]"
+          />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/sf-wordmark.svg"
+            alt={theme.logo.alt}
+            width={191}
+            height={20}
+            className="h-5 w-auto"
+          />
         </div>
 
         <form
