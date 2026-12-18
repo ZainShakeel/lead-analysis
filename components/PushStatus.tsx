@@ -21,12 +21,8 @@ export function PushStatus({
   const router = useRouter();
   const [loading, setLoading] = useState(false);
 
-  if (notePushed) {
-    return <Badge tone="success">Yes</Badge>;
-  }
-
-  if (pushRequestedAt) {
-    return <Badge tone="warning">Push Requested</Badge>;
+  if (notePushed || pushRequestedAt) {
+    return <Badge tone="success">Pushed</Badge>;
   }
 
   async function handlePush() {
@@ -40,15 +36,12 @@ export function PushStatus({
   }
 
   return (
-    <div className="flex items-center gap-2">
-      <Badge tone="neutral">No</Badge>
-      <button
-        onClick={handlePush}
-        disabled={loading}
-        className="rounded-md bg-[#072929] text-white text-xs font-medium px-2.5 py-1 hover:bg-[#10292D] disabled:opacity-50 transition"
-      >
-        {loading ? "…" : "Push"}
-      </button>
-    </div>
+    <button
+      onClick={handlePush}
+      disabled={loading}
+      className="rounded-md bg-[#072929] text-white text-xs font-medium px-2.5 py-1 hover:bg-[#10292D] disabled:opacity-50 transition"
+    >
+      {loading ? "…" : "Push"}
+    </button>
   );
 }
