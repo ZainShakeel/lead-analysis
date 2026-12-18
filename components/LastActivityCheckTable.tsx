@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { Badge } from "@/components/Badge";
 import { IconExternalLink } from "@/components/icons";
 import { useRowSelection } from "@/components/useRowSelection";
@@ -16,51 +15,29 @@ export type LastActivityRow = {
   hasActivitySincePush: boolean | null;
 };
 
-const TAB_BY_SOURCE: Record<string, "target-leads" | "alternative-numbers" | "re-engagement"> = {
-  "Target Leads": "target-leads",
-  "Alternative Numbers": "alternative-numbers",
-  "Re-Engagement": "re-engagement",
-};
-
 function StatusBadge({ row }: { row: LastActivityRow }) {
   if (!row.activityCheckedAt) return <Badge tone="neutral">Not checked yet</Badge>;
   if (row.hasActivitySincePush) return <Badge tone="success">Activity Done</Badge>;
   return <Badge tone="warning">No Activity</Badge>;
 }
 
-// "Request Check" calls a real HubSpot timeline check for each selected row
-// via /api/last-activity-check/run. If HUBSPOT_PRIVATE_APP_TOKEN isn't set
-// in Vercel yet, the API returns a clear "not configured" error instead of
-// pretending the check happened.
+// "Request Check" does not call HubSpot itself — the deployed app only has
+// HubSpot READ access inside the Claude Code session, not from Vercel.
+// It copies the selected HubSpot links to the clipboard so the user can
+// hand that exact list to the Claude Code session to batch-check and
+// write back activityCheckedAt/hasActivitySincePush. Every row with
+// activityCheckedAt === null is already implicitly "pending" — this is
+// just a way to request a specific subset be checked next.
 export function LastActivityCheckTable({ rows }: { rows: LastActivityRow[] }) {
-  const router = useRouter();
   const allIds = rows.map((r) => r.id);
   const { selected, selectedIds, allSelected, toggleOne, toggleAll, clear } = useRowSelection(allIds);
-  const [running, setRunning] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
   async function handleRequestCheck() {
-    const tab = TAB_BY_SOURCE[rows[0]?.source] ?? "target-leads";
-    setRunning(true);
-    setMessage(null);
-    try {
-      const res = await fetch("/api/last-activity-check/run", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tab, ids: selectedIds }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setMessage(data.error ?? "Check failed.");
-      } else {
-        setMessage(`Checked ${data.checked} lead(s)${data.skippedNotPushed ? `, ${data.skippedNotPushed} not pushed yet` : ""}.`);
-        router.refresh();
-      }
-    } catch {
-      setMessage("Check failed — network error.");
-    } finally {
-      setRunning(false);
-    }
+    const links = rows.filter((r) => selectedIds.includes(r.id)).map((r) => r.hubspotUrl);
+    await navigator.clipboard.writeText(links.join("\n"));
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   }
 
   return (
@@ -69,13 +46,12 @@ export function LastActivityCheckTable({ rows }: { rows: LastActivityRow[] }) {
         <div className="mb-3 flex items-center justify-between rounded-lg border border-[#B1FA63] bg-[#F6FDEC] px-4 py-2.5">
           <span className="text-sm font-medium text-[#072929]">{selectedIds.length} selected</span>
           <div className="flex items-center gap-2">
-            {message && <span className="text-xs text-[#5f9132]">{message}</span>}
+            {copied && <span className="text-xs text-[#5f9132]">Links copied</span>}
             <button
               onClick={handleRequestCheck}
-              disabled={running}
-              className="rounded-md bg-[#072929] text-white text-xs font-medium px-3 py-1.5 hover:bg-[#10292D] transition disabled:opacity-60"
+              className="rounded-md bg-[#072929] text-white text-xs font-medium px-3 py-1.5 hover:bg-[#10292D] transition"
             >
-              {running ? "Checking…" : `Request Check (${selectedIds.length})`}
+              Request Check ({selectedIds.length})
             </button>
             <button
               onClick={clear}
