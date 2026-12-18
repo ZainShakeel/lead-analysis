@@ -40,6 +40,16 @@ export async function renderCategoryPage(
     }),
   ]);
 
+  // QA On Hold is the one base tab with extra structured analysis columns
+  // (pain point / employee count / suggested vendor) — fetched only here.
+  let analysisByLeadId: Record<string, import("@prisma/client").QAOnHoldAnalysis> | undefined;
+  if (category === "QAOnHold" && leads.length > 0) {
+    const analyses = await prisma.qAOnHoldAnalysis.findMany({
+      where: { leadId: { in: leads.map((l) => l.id) } },
+    });
+    analysisByLeadId = Object.fromEntries(analyses.map((a) => [a.leadId, a]));
+  }
+
   const categoryOptions = Array.from(
     new Set(
       vendorCategoryRows.flatMap((row) =>
@@ -63,7 +73,7 @@ export async function renderCategoryPage(
         <LeadFilters categoryOptions={categoryOptions} />
         <ExportButton href={exportHref} />
       </div>
-      <LeadTable leads={leads} />
+      <LeadTable leads={leads} analysisByLeadId={analysisByLeadId} />
       <Pagination
         currentPage={currentPage}
         totalCount={totalCount}

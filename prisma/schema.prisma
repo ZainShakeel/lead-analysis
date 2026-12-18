@@ -93,6 +93,7 @@ model Lead {
   analysisResult      AnalysisResult?
   alternateNumber     AlternateNumber?
   vendorReengagement  VendorReengagement?
+  qaOnHoldAnalysis    QAOnHoldAnalysis?
   conversions         Conversion[]
 
   createdAt DateTime @updatedAt @default(now())
@@ -198,10 +199,39 @@ model VendorReengagement {
   createdAt DateTime @default(now())
 }
 
+// Structured pain-point / employee-count / vendor-fit analysis for QA On
+// Hold leads, same shape as VendorReengagement but kept separate so the
+// QA On Hold tab's table only ever shows QA On Hold leads (not mixed in
+// with Re-Engagement's own leads).
+model QAOnHoldAnalysis {
+  id     String @id @default(cuid())
+  leadId String @unique
+  lead   Lead   @relation(fields: [leadId], references: [id])
+
+  employeeCount   String?
+  painPoints      String? @db.Text
+  suggestedVendor String?
+  remark          String  @db.Text
+
+  statusChangeDate DateTime // when the lead entered QAOnHold
+
+  notePushed      Boolean   @default(false)
+  pushRequestedAt DateTime?
+  pushedAt        DateTime?
+
+  // Manual/batch HubSpot activity check, done periodically via the Claude
+  // Code session's HubSpot MCP access — never live/automatic from this app.
+  activityCheckedAt    DateTime?
+  hasActivitySincePush Boolean?
+
+  createdAt DateTime @default(now())
+}
+
 enum ConversionSourceType {
   TargetLead
   AlternateNumber
   VendorReengagement
+  QAOnHoldAnalysis
   // Converted without ever being flagged by this system's analysis — e.g. an
   // inbound Channel Partner lead that went straight to Opportunity/Recon.
   Direct
