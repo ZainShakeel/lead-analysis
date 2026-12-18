@@ -13,17 +13,28 @@ export const dynamic = "force-dynamic";
 export default async function LeadNurturingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string; team?: string; category?: string }>;
+  searchParams: Promise<{ page?: string; team?: string; category?: string; reason?: string }>;
 }) {
-  const { page, team, category } = await searchParams;
+  const { page, team, category, reason } = await searchParams;
   const currentPage = Math.max(1, parseInt(page ?? "1", 10) || 1);
 
-  const where: Prisma.LeadWhereInput = { stage: "LeadNurturing" };
+  // SMS leads (placeholder "+1XXXXXXXXXX@sms.com" email, no real email on
+  // file) are excluded from Lead Nurturing entirely — they aren't useful for
+  // an email/drip nurture track since there's no real email to send to.
+  const where: Prisma.LeadWhereInput = {
+    stage: "LeadNurturing",
+    NOT: { email: { endsWith: "@sms.com" } },
+  };
   if (team) {
     where.recentLeadSource = SOURCE_LABEL_TO_DB_VALUE[team as SourceOption] ?? team;
   }
   if (category) {
     where.vendorCategory = { contains: category, mode: "insensitive" };
+  }
+  if (reason === "dnc") {
+    where.alternateNumber = { is: { verificationStatus: { contains: "DO NOT CALL" } } };
+  } else if (reason === "nfa") {
+    where.alternateNumber = { is: { NOT: { verificationStatus: { contains: "DO NOT CALL" } } } };
   }
 
   const [totalCount, leads, categoryOptions] = await Promise.all([
@@ -58,6 +69,7 @@ export default async function LeadNurturingPage({
   const exportQuery = new URLSearchParams();
   if (team) exportQuery.set("team", team);
   if (category) exportQuery.set("category", category);
+  if (reason) exportQuery.set("reason", reason);
   const exportQs = exportQuery.toString();
 
   return (
@@ -68,7 +80,13 @@ export default async function LeadNurturingPage({
       />
 
       <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
-        <DerivedTabFilters categoryOptions={categoryOptions} />
+        <DerivedTabFilters
+          categoryOptions={categoryOptions}
+          reasonOptions={[
+            ["nfa", "NFA"],
+            ["dnc", "DNC"],
+          ]}
+        />
         <ExportButton href={`/api/lead-nurturing/export${exportQs ? `?${exportQs}` : ""}`} />
       </div>
 
@@ -79,7 +97,11 @@ export default async function LeadNurturingPage({
       ) : (
         <>
           <LeadNurturingTable rows={rows} />
-          <Pagination currentPage={currentPage} totalCount={totalCount} searchParams={{ page, team, category }} />
+          <Pagination
+            currentPage={currentPage}
+            totalCount={totalCount}
+            searchParams={{ page, team, category, reason }}
+          />
         </>
       )}
     </div>

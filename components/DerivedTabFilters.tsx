@@ -11,7 +11,14 @@ const fieldClass =
 // ("team", "category") and dropdown style as the base-tab filters, but a
 // separate component since these tabs query via a `lead: { ... }` nested
 // relation filter rather than a flat Lead where clause.
-export function DerivedTabFilters({ categoryOptions = [] }: { categoryOptions?: string[] }) {
+export function DerivedTabFilters({
+  categoryOptions = [],
+  reasonOptions,
+}: {
+  categoryOptions?: string[];
+  /** e.g. [["nfa", "NFA"], ["dnc", "DNC"]] — only rendered when provided (Lead Nurturing). */
+  reasonOptions?: [value: string, label: string][];
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -26,6 +33,7 @@ export function DerivedTabFilters({ categoryOptions = [] }: { categoryOptions?: 
 
   const activeTeam = searchParams.get("team") ?? "";
   const activeCategory = searchParams.get("category") ?? "";
+  const activeReason = searchParams.get("reason") ?? "";
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -48,6 +56,17 @@ export function DerivedTabFilters({ categoryOptions = [] }: { categoryOptions?: 
           {categoryOptions.map((c) => (
             <option key={c} value={c}>
               {c}
+            </option>
+          ))}
+        </select>
+      )}
+
+      {reasonOptions && (
+        <select className={fieldClass} value={activeReason} onChange={(e) => setParam("reason", e.target.value)}>
+          <option value="">All Reasons</option>
+          {reasonOptions.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
             </option>
           ))}
         </select>

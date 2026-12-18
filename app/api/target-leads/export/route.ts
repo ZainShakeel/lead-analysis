@@ -14,6 +14,7 @@ export async function GET(req: Request) {
   const pushed = searchParams.get("pushed");
   const team = searchParams.get("team");
   const category = searchParams.get("category");
+  const leadCategory = searchParams.get("leadCategory");
   const pushedFilter: "all" | "yes" | "no" =
     pushed === "yes" || pushed === "no" ? pushed : "all";
 
@@ -24,10 +25,13 @@ export async function GET(req: Request) {
   if (category) {
     leadWhere.vendorCategory = { contains: category, mode: "insensitive" };
   }
+  if (leadCategory === "NI" || leadCategory === "NQL") {
+    leadWhere.category = leadCategory;
+  }
 
   const where: Prisma.AnalysisResultWhereInput = {
     ...(pushedFilter === "all" ? {} : { notePushed: pushedFilter === "yes" }),
-    ...(team || category ? { lead: leadWhere } : {}),
+    ...(team || category || leadCategory ? { lead: leadWhere } : {}),
   };
 
   const results = await prisma.analysisResult.findMany({

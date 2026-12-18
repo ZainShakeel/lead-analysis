@@ -3,6 +3,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { TargetLeadsTable, type TargetLeadRow } from "@/components/TargetLeadsTable";
 import { Pagination, PAGE_SIZE } from "@/components/Pagination";
 import { PushedFilter } from "@/components/PushedFilter";
+import { LeadCategoryFilter } from "@/components/LeadCategoryFilter";
 import { DerivedTabFilters } from "@/components/DerivedTabFilters";
 import { ExportButton } from "@/components/ExportButton";
 import { SOURCE_LABEL_TO_DB_VALUE, type SourceOption } from "@/lib/sourceLabels";
@@ -14,9 +15,15 @@ export const dynamic = "force-dynamic";
 export default async function TargetLeadsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string; pushed?: string; team?: string; category?: string }>;
+  searchParams: Promise<{
+    page?: string;
+    pushed?: string;
+    team?: string;
+    category?: string;
+    leadCategory?: string;
+  }>;
 }) {
-  const { page, pushed, team, category } = await searchParams;
+  const { page, pushed, team, category, leadCategory } = await searchParams;
   const currentPage = Math.max(1, parseInt(page ?? "1", 10) || 1);
   const pushedFilter: "all" | "yes" | "no" =
     pushed === "yes" || pushed === "no" ? pushed : "all";
@@ -28,10 +35,13 @@ export default async function TargetLeadsPage({
   if (category) {
     leadWhere.vendorCategory = { contains: category, mode: "insensitive" };
   }
+  if (leadCategory === "NI" || leadCategory === "NQL") {
+    leadWhere.category = leadCategory;
+  }
 
   const where: Prisma.AnalysisResultWhereInput = {
     ...(pushedFilter === "all" ? {} : { notePushed: pushedFilter === "yes" }),
-    ...(team || category ? { lead: leadWhere } : {}),
+    ...(team || category || leadCategory ? { lead: leadWhere } : {}),
   };
 
   const [totalCount, results, categoryOptions] = await Promise.all([
@@ -71,7 +81,11 @@ export default async function TargetLeadsPage({
 
       <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
         <div className="flex items-center flex-wrap gap-3">
-          <PushedFilter current={pushedFilter} searchParams={{ page, pushed, team, category }} />
+          <PushedFilter current={pushedFilter} searchParams={{ page, pushed, team, category, leadCategory }} />
+          <LeadCategoryFilter
+            current={leadCategory}
+            searchParams={{ page, pushed, team, category, leadCategory }}
+          />
           <DerivedTabFilters categoryOptions={categoryOptions} />
         </div>
         <ExportButton
@@ -79,13 +93,14 @@ export default async function TargetLeadsPage({
             ...(pushedFilter !== "all" ? { pushed: pushedFilter } : {}),
             ...(team ? { team } : {}),
             ...(category ? { category } : {}),
+            ...(leadCategory ? { leadCategory } : {}),
           }).toString()}`}
         />
       </div>
 
       {totalCount === 0 ? (
         <div className="rounded-xl border border-[#E6E6E6] bg-white py-16 text-center text-sm text-gray-500">
-          {pushedFilter === "all" && !team && !category
+          {pushedFilter === "all" && !team && !category && !leadCategory
             ? "No re-approach candidates yet."
             : "No leads match this filter."}
         </div>
@@ -95,7 +110,7 @@ export default async function TargetLeadsPage({
           <Pagination
             currentPage={currentPage}
             totalCount={totalCount}
-            searchParams={{ page, pushed, team, category }}
+            searchParams={{ page, pushed, team, category, leadCategory }}
           />
         </>
       )}

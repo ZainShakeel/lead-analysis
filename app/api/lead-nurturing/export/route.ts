@@ -11,13 +11,22 @@ export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const team = searchParams.get("team");
   const category = searchParams.get("category");
+  const reason = searchParams.get("reason");
 
-  const where: Prisma.LeadWhereInput = { stage: "LeadNurturing" };
+  const where: Prisma.LeadWhereInput = {
+    stage: "LeadNurturing",
+    NOT: { email: { endsWith: "@sms.com" } },
+  };
   if (team) {
     where.recentLeadSource = SOURCE_LABEL_TO_DB_VALUE[team as SourceOption] ?? team;
   }
   if (category) {
     where.vendorCategory = { contains: category, mode: "insensitive" };
+  }
+  if (reason === "dnc") {
+    where.alternateNumber = { is: { verificationStatus: { contains: "DO NOT CALL" } } };
+  } else if (reason === "nfa") {
+    where.alternateNumber = { is: { NOT: { verificationStatus: { contains: "DO NOT CALL" } } } };
   }
 
   const leads = await prisma.lead.findMany({
@@ -34,7 +43,7 @@ export async function GET(req: Request) {
       "Full Name": `${lead.firstName ?? ""} ${lead.lastName ?? ""}`.trim(),
       Email: lead.email ?? "",
       "Phone Number": lead.phone ?? "",
-      Reason: isDnc ? "DNC — Do Not Call" : "No Number Found",
+      Reason: isDnc ? "DNC" : "NFA",
       "Original Number": alt?.originalNumber ?? "",
       "Alternate Number": alt?.alternateNumber && alt.alternateNumber !== "PENDING_RESEARCH" ? alt.alternateNumber : "",
       "HubSpot Link": lead.hubspotUrl,

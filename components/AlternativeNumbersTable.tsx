@@ -51,7 +51,6 @@ export function AlternativeNumbersTable({ rows }: { rows: AlternateNumberRow[] }
               <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">Original Number</th>
               <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">Alternate Number</th>
               <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">Source</th>
-              <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">Verification</th>
               <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">Remark</th>
               <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">Note Pushed</th>
               <th className="px-5 py-3.5 font-semibold text-xs uppercase tracking-wider">Last Activity</th>
@@ -81,7 +80,6 @@ export function AlternativeNumbersTable({ rows }: { rows: AlternateNumberRow[] }
                   <td className="px-5 py-3">
                     <Badge tone="neutral">{r.source}</Badge>
                   </td>
-                  <td className="px-5 py-3 text-gray-600">{r.verificationStatus}</td>
                   <td className="px-5 py-3">
                     <EditableNote
                       value={r.researchRemark}
