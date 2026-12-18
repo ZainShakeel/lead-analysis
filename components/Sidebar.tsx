@@ -31,7 +31,7 @@ const DERIVED_TABS = [
   { href: "/leads/alternative-numbers", label: "Alternative Numbers", icon: IconPhoneCall },
   { href: "/leads/re-engagement", label: "Re-Engagement", icon: IconRefresh },
   { href: "/leads/last-activity-check", label: "Last Activity Check", icon: IconActivity },
-  { href: "/leads/conversions", label: "Conversions", icon: IconCheckCircle },
+  { href: "/", label: "Dashboard", icon: IconHome },
 ];
 
 function NavLink({
@@ -85,7 +85,12 @@ export function Sidebar({ user }: { user?: { name: string | null; email: string 
             Categories
           </p>
           <div className="space-y-0.5">
-            <NavLink href="/" label="Dashboard" icon={IconHome} active={pathname === "/"} />
+            <NavLink
+              href="/leads/conversions"
+              label="Conversions"
+              icon={IconCheckCircle}
+              active={pathname === "/leads/conversions"}
+            />
             {BASE_TABS.map((t) => (
               <NavLink key={t.href} {...t} active={pathname === t.href} />
             ))}
