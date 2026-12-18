@@ -13,6 +13,7 @@ export default function UploadPage() {
     newLeadCount: number;
     skippedExisting: number;
     skippedUnmappedStatus: number;
+    autoResearched: number;
   } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -101,6 +102,7 @@ export default function UploadPage() {
             <li>New leads added: {result.newLeadCount}</li>
             <li>Already seen (skipped): {result.skippedExisting}</li>
             <li>Unmapped status (skipped): {result.skippedUnmappedStatus}</li>
+            <li>Alternate numbers auto-researched: {result.autoResearched}</li>
           </ul>
         </div>
       )}

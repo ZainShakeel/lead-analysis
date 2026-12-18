@@ -1,6 +1,8 @@
 import * as XLSX from "xlsx";
 import { prisma } from "./prisma";
 import { mapRawStatusToCategory, hubspotUrlFor } from "./categoryMap";
+import { findAlternateNumber } from "./analysis/findAlternateNumber";
+import type { Lead } from "@prisma/client";
 
 // Flexible column lookup — HubSpot export headers vary in spacing/casing.
 function pick(row: Record<string, unknown>, ...names: string[]): string | undefined {
@@ -25,6 +27,48 @@ export interface IngestResult {
   newLeadCount: number;
   skippedExisting: number;
   skippedUnmappedStatus: number;
+  autoResearched: number;
+}
+
+function remarkFor(contactOwner: string | null | undefined, number: string, sourceLabel: string): string {
+  return `@${contactOwner ?? "Contact Owner"} Number Updated: ${number}\nAlternative Contact Found: ${sourceLabel}\n@Umer Faraz @Khawaja Muhammad Yussaf`;
+}
+
+/**
+ * For a newly-ingested Unresponsive lead with no usable phone on file,
+ * tries Apollo then GetLeads for an alternate number and creates an
+ * AlternateNumber row (stage moved to AlternativeNumbers). Silently does
+ * nothing if neither API key is configured yet (findAlternateNumber
+ * returns null in that case) — this never blocks the upload itself.
+ */
+async function autoResearchIfEligible(lead: Lead): Promise<boolean> {
+  if (lead.category !== "Unresponsive") return false;
+  if (lead.phone && lead.phone.trim() !== "") return false;
+
+  const result = await findAlternateNumber(lead).catch(() => null);
+  if (!result) return false;
+
+  const sourceLabel =
+    result.source === "Apollo" ? "Apollo waterfall phone enrichment" : "GetLeads contact lookup";
+  const verificationStatus = result.doNotCall
+    ? "DO NOT CALL — found via " + result.source
+    : `Found via ${result.source} (unverified by human)`;
+
+  await prisma.$transaction([
+    prisma.alternateNumber.create({
+      data: {
+        leadId: lead.id,
+        originalNumber: lead.phone,
+        alternateNumber: result.number,
+        source: result.source,
+        verificationStatus,
+        researchRemark: remarkFor(lead.contactOwner, result.number, sourceLabel),
+      },
+    }),
+    prisma.lead.update({ where: { id: lead.id }, data: { stage: "AlternativeNumbers" } }),
+  ]);
+
+  return true;
 }
 
 /**
@@ -43,6 +87,7 @@ export async function ingestUpload(buffer: Buffer, fileName: string): Promise<In
   let newLeadCount = 0;
   let skippedExisting = 0;
   let skippedUnmappedStatus = 0;
+  let autoResearched = 0;
 
   const snapshot = await prisma.uploadSnapshot.create({
     data: { rawRowCount, newLeadCount: 0, fileName },
@@ -65,7 +110,7 @@ export async function ingestUpload(buffer: Buffer, fileName: string): Promise<In
       continue;
     }
 
-    await prisma.lead.create({
+    const created = await prisma.lead.create({
       data: {
         hubspotRecordId: recordId,
         firstName: pick(row, "First Name"),
@@ -85,6 +130,10 @@ export async function ingestUpload(buffer: Buffer, fileName: string): Promise<In
       },
     });
     newLeadCount++;
+
+    if (await autoResearchIfEligible(created)) {
+      autoResearched++;
+    }
   }
 
   await prisma.uploadSnapshot.update({
@@ -92,5 +141,5 @@ export async function ingestUpload(buffer: Buffer, fileName: string): Promise<In
     data: { newLeadCount },
   });
 
-  return { rawRowCount, newLeadCount, skippedExisting, skippedUnmappedStatus };
+  return { rawRowCount, newLeadCount, skippedExisting, skippedUnmappedStatus, autoResearched };
 }

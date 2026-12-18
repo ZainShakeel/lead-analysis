@@ -145,7 +145,7 @@ export default async function LastActivityCheckPage({
     <div className="max-w-6xl mx-auto py-8 px-6 md:px-10">
       <PageHeader
         title="Last Activity Check"
-        subtitle="Pushed leads across Target Leads, Alternative Numbers and Re-Engagement — whether HubSpot shows any activity since the note was pushed. Checks are run manually in batch from the Claude Code session, not live."
+        subtitle="Pushed leads across Target Leads, Alternative Numbers and Re-Engagement — whether HubSpot shows any activity since the note was pushed. Select rows and click Request Check to run a live HubSpot check."
       />
 
       <div className="flex gap-2 mb-5 border-b border-[#E6E6E6]">
