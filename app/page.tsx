@@ -35,6 +35,7 @@ export default async function DashboardPage({
     targetLeadsCount,
     altNumbersCount,
     reEngagementCount,
+    leadNurturingCount,
     conversionsCount,
     lastUpload,
     leadDateRows,
@@ -49,6 +50,7 @@ export default async function DashboardPage({
     prisma.lead.count({ where: { stage: "TargetLeads" } }),
     prisma.lead.count({ where: { stage: "AlternativeNumbers" } }),
     prisma.lead.count({ where: { stage: "ReEngagement" } }),
+    prisma.lead.count({ where: { stage: "LeadNurturing" } }),
     prisma.conversion.count(),
     prisma.uploadSnapshot.findFirst({ orderBy: { uploadDate: "desc" } }),
     prisma.lead.findMany({
@@ -113,12 +115,13 @@ export default async function DashboardPage({
         }
       />
 
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-8">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
         {[
           { label: "Total Leads", value: totalLeads, accent: "#8FD6FF" },
           { label: "Target Leads", value: targetLeadsCount, accent: "#B1FA63" },
           { label: "Alternative Numbers", value: altNumbersCount, accent: "#FE7733" },
           { label: "Re-Engagement", value: reEngagementCount, accent: "#C9A8FF" },
+          { label: "Lead Nurturing", value: leadNurturingCount, accent: "#8F8F8F" },
           { label: "Conversions", value: conversionsCount, accent: "#FFD166" },
         ].map((card, i) => (
           <div
