@@ -19,7 +19,12 @@ function pick(row: Record<string, unknown>, ...names: string[]): string | undefi
 function parseDate(value: string | undefined): Date | null {
   if (!value) return null;
   const d = new Date(value);
-  return isNaN(d.getTime()) ? null : d;
+  if (isNaN(d.getTime())) return null;
+  // Guards against Excel serial-date numbers that slip through as raw
+  // numbers (misread as milliseconds-since-epoch by `new Date()`) rather
+  // than being converted to real dates — sanity-bound to a plausible range.
+  if (d.getFullYear() < 1990 || d.getFullYear() > 2100) return null;
+  return d;
 }
 
 export interface IngestResult {
@@ -76,15 +81,22 @@ async function autoResearchIfEligible(lead: Lead): Promise<boolean> {
  * HubSpot Record IDs, and inserts ONLY genuinely new leads. Leads already
  * ingested on a prior day are left untouched — their existing stage and
  * any analysis is preserved, never overwritten or re-analyzed.
+ *
+ * Batched rather than one row-at-a-time: a multi-thousand-row HubSpot
+ * export doing a sequential findUnique+create per row blows past a
+ * serverless function's execution timeout. Existing IDs are fetched once,
+ * new rows are built in memory, and inserted via createMany.
  */
 export async function ingestUpload(buffer: Buffer, fileName: string): Promise<IngestResult> {
-  const workbook = XLSX.read(buffer, { type: "buffer" });
+  // cellDates: true — without it, some date-formatted cells come through as
+  // raw Excel serial numbers (e.g. 46371.4) instead of Date objects, and
+  // `new Date(46371.4)` misreads that as milliseconds-since-epoch (year 46371).
+  const workbook = XLSX.read(buffer, { type: "buffer", cellDates: true });
   const firstSheetName = workbook.SheetNames[0];
   const sheet = workbook.Sheets[firstSheetName];
   const rows: Record<string, unknown>[] = XLSX.utils.sheet_to_json(sheet, { defval: "" });
 
   const rawRowCount = rows.length;
-  let newLeadCount = 0;
   let skippedExisting = 0;
   let skippedUnmappedStatus = 0;
   let autoResearched = 0;
@@ -93,46 +105,48 @@ export async function ingestUpload(buffer: Buffer, fileName: string): Promise<In
     data: { rawRowCount, newLeadCount: 0, fileName },
   });
 
+  const existingIds = new Set(
+    (await prisma.lead.findMany({ select: { hubspotRecordId: true } })).map((l) => l.hubspotRecordId)
+  );
+
+  const toInsert: Array<ReturnType<typeof buildLeadData>> = [];
+  const seenInFile = new Set<string>();
+
   for (const row of rows) {
     const recordId = pick(row, "Record ID", "record id", "hubspot record id");
     if (!recordId) continue;
 
-    const existing = await prisma.lead.findUnique({ where: { hubspotRecordId: recordId } });
-    if (existing) {
+    if (existingIds.has(recordId) || seenInFile.has(recordId)) {
       skippedExisting++;
       continue;
     }
 
-    const rawStatus = pick(row, "Lead Status", "Category", "Status");
+    const rawStatus = pick(row, "Lead Status", "Status");
     const category = mapRawStatusToCategory(rawStatus);
     if (!category) {
       skippedUnmappedStatus++;
       continue;
     }
 
-    const created = await prisma.lead.create({
-      data: {
-        hubspotRecordId: recordId,
-        firstName: pick(row, "First Name"),
-        lastName: pick(row, "Last Name"),
-        email: pick(row, "Email"),
-        phone: pick(row, "Phone Number", "Phone"),
-        category,
-        recentLeadSource: pick(row, "Recent Lead Source", "Lead Source"),
-        vendorCategory: pick(row, "Category", "SDR Vendor Category", "Vendor Category"),
-        leadDate: parseDate(pick(row, "Lead Date", "Create Date")),
-        contactOwner: pick(row, "Contact Owner", "Owner"),
-        notesForLeadHealth: pick(row, "Notes for Lead Health"),
-        sdrQaNotes: pick(row, "Unapproved for SDR Notes", "SDR Notes", "QA Notes"),
-        hubspotUrl: hubspotUrlFor(recordId),
-        statusChangeDate: parseDate(pick(row, "Status Change Date")) ?? new Date(),
-        uploadSnapshotId: snapshot.id,
-      },
-    });
-    newLeadCount++;
+    seenInFile.add(recordId);
+    toInsert.push(buildLeadData(row, recordId, category, snapshot.id));
+  }
 
-    if (await autoResearchIfEligible(created)) {
-      autoResearched++;
+  if (toInsert.length > 0) {
+    await prisma.lead.createMany({ data: toInsert });
+  }
+  const newLeadCount = toInsert.length;
+
+  // Auto-research only applies to a small subset (Unresponsive + no phone),
+  // so re-fetch just those newly-created rows to run it.
+  if (newLeadCount > 0) {
+    const createdLeads = await prisma.lead.findMany({
+      where: { hubspotRecordId: { in: toInsert.map((l) => l.hubspotRecordId) } },
+    });
+    for (const lead of createdLeads) {
+      if (await autoResearchIfEligible(lead)) {
+        autoResearched++;
+      }
     }
   }
 
@@ -142,4 +156,29 @@ export async function ingestUpload(buffer: Buffer, fileName: string): Promise<In
   });
 
   return { rawRowCount, newLeadCount, skippedExisting, skippedUnmappedStatus, autoResearched };
+}
+
+function buildLeadData(
+  row: Record<string, unknown>,
+  recordId: string,
+  category: NonNullable<ReturnType<typeof mapRawStatusToCategory>>,
+  uploadSnapshotId: string
+) {
+  return {
+    hubspotRecordId: recordId,
+    firstName: pick(row, "First Name"),
+    lastName: pick(row, "Last Name"),
+    email: pick(row, "Email"),
+    phone: pick(row, "Phone Number", "Phone"),
+    category,
+    recentLeadSource: pick(row, "Recent Lead Source", "Lead Source"),
+    vendorCategory: pick(row, "Category", "SDR Vendor Category", "Vendor Category"),
+    leadDate: parseDate(pick(row, "Lead Date", "Create Date")),
+    contactOwner: pick(row, "Contact Owner", "Owner"),
+    notesForLeadHealth: pick(row, "Notes for Lead Health"),
+    sdrQaNotes: pick(row, "Unapproved for SDR Notes", "SDR Notes", "QA Notes"),
+    hubspotUrl: hubspotUrlFor(recordId),
+    statusChangeDate: parseDate(pick(row, "Status Change Date")) ?? new Date(),
+    uploadSnapshotId,
+  };
 }
