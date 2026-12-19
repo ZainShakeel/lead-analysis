@@ -2,6 +2,8 @@ import * as XLSX from "xlsx";
 import { prisma } from "./prisma";
 import { mapRawStatusToCategory, hubspotUrlFor } from "./categoryMap";
 import { findAlternateNumber } from "./analysis/findAlternateNumber";
+import { checkVendorEligibility } from "./analysis/checkVendorEligibility";
+import { AnalysisNotConfiguredError } from "./analysis/analyzeLead";
 import type { Lead } from "@prisma/client";
 
 // Flexible column lookup — HubSpot export headers vary in spacing/casing.
@@ -35,6 +37,7 @@ export interface IngestResult {
   skippedUnmappedStatus: number;
   autoResearched: number;
   sentToLeadNurturing: number;
+  preAnalyzed: number;
   categoryBreakdown: Record<string, number>;
 }
 
@@ -103,6 +106,46 @@ async function autoResearchIfEligible(lead: Lead): Promise<"found" | "nurturing"
   return "found";
 }
 
+const DAY0_CATEGORIES: Lead["category"][] = ["Unapproved", "SentToQA", "QAOnHold"];
+
+/**
+ * For a newly-ingested lead in Unapproved/SentToQA/QAOnHold, runs the
+ * Day-0 vendor-fit pre-analysis immediately (independent of the Day+2 CF
+ * wait — that wait only gates when the D+2 Checker's "Check Status" acts
+ * on this result, not when the analysis itself happens). Writes
+ * preAnalysisVerdict/-Note/-SuggestedVendor/-CompletedAt so the D+2
+ * Checker has a verdict ready the moment the lead's wait elapses.
+ *
+ * Silently does nothing if HubSpot or Claude API access isn't configured
+ * yet (checkVendorEligibility throws AnalysisNotConfiguredError in that
+ * case) — this never blocks the upload itself, and the lead is simply
+ * left with preAnalysisVerdict: null for a later manual pre-analysis pass
+ * in a Claude Code session, exactly as today.
+ */
+async function autoPreAnalyzeIfEligible(lead: Lead): Promise<boolean> {
+  if (!DAY0_CATEGORIES.includes(lead.category)) return false;
+
+  let result;
+  try {
+    result = await checkVendorEligibility(lead);
+  } catch (err) {
+    if (err instanceof AnalysisNotConfiguredError) return false;
+    throw err;
+  }
+
+  await prisma.lead.update({
+    where: { id: lead.id },
+    data: {
+      preAnalysisVerdict: result.eligible ? "ReApproach" : "NoSignal",
+      preAnalysisNote: result.eligible ? result.reason : null,
+      preAnalysisSuggestedVendor: result.eligible ? result.suggestedVendor ?? null : null,
+      preAnalysisCompletedAt: new Date(),
+    },
+  });
+
+  return true;
+}
+
 /**
  * Parses an uploaded CSV/XLSX buffer, diffs it against all previously-seen
  * HubSpot Record IDs, and inserts ONLY genuinely new leads. Leads already
@@ -128,6 +171,7 @@ export async function ingestUpload(buffer: Buffer, fileName: string): Promise<In
   let skippedUnmappedStatus = 0;
   let autoResearched = 0;
   let sentToLeadNurturing = 0;
+  let preAnalyzedCount = 0;
 
   const snapshot = await prisma.uploadSnapshot.create({
     data: { rawRowCount, newLeadCount: 0, fileName },
@@ -175,6 +219,9 @@ export async function ingestUpload(buffer: Buffer, fileName: string): Promise<In
       const outcome = await autoResearchIfEligible(lead);
       if (outcome === "found") autoResearched++;
       else if (outcome === "nurturing") sentToLeadNurturing++;
+
+      const preAnalyzed = await autoPreAnalyzeIfEligible(lead);
+      if (preAnalyzed) preAnalyzedCount++;
     }
   }
 
@@ -195,6 +242,7 @@ export async function ingestUpload(buffer: Buffer, fileName: string): Promise<In
     skippedExisting,
     skippedUnmappedStatus,
     autoResearched,
+    preAnalyzed: preAnalyzedCount,
     sentToLeadNurturing,
     categoryBreakdown,
   };

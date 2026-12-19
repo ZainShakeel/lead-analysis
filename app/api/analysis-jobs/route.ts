@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { runAnalysisJob } from "@/lib/analysis/runAnalysisJob";
 
 export const dynamic = "force-dynamic";
+// Transcript analysis across a whole category's worth of leads can run
+// past the default serverless timeout — this route needs the longer one.
+export const maxDuration = 300;
 
 // GET /api/analysis-jobs?uploadSnapshotId=xxx — list the per-category
 // analysis jobs for one upload (or the latest upload if omitted), so the
@@ -28,9 +32,13 @@ export async function GET(req: NextRequest) {
 // Body: { uploadSnapshotId, category }
 // Creates a Queued AnalysisJob row (or returns the existing one for that
 // category, idempotent) with leadCount = how many new leads in that
-// category from that upload. A human operator picks up Queued jobs in the
-// Claude Code session to run the real HubSpot/Apollo/GetLeads analysis —
-// this route only enqueues the request.
+// category from that upload.
+//
+// When HUBSPOT_PRIVATE_APP_TOKEN and ANTHROPIC_API_KEY are both
+// configured, the job runs immediately (transcript analysis via Claude)
+// and comes back Done. Otherwise it's left Queued for a human operator to
+// pick up in a Claude Code session and run the real analysis manually —
+// this route still only enqueues the request in that case.
 export async function POST(req: NextRequest) {
   const { uploadSnapshotId, category } = await req.json();
 
@@ -52,6 +60,12 @@ export async function POST(req: NextRequest) {
   const job = await prisma.analysisJob.create({
     data: { uploadSnapshotId, category, leadCount },
   });
+
+  if (process.env.HUBSPOT_PRIVATE_APP_TOKEN && process.env.ANTHROPIC_API_KEY) {
+    await runAnalysisJob(job);
+    const finished = await prisma.analysisJob.findUnique({ where: { id: job.id } });
+    return NextResponse.json(finished);
+  }
 
   return NextResponse.json(job);
 }

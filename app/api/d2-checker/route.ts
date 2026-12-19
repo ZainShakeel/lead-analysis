@@ -1,15 +1,63 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getContactStatus, isConvertedStage, HubSpotNotConfiguredError } from "@/lib/hubspotClient";
+import type { Lead } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
 
 const DAY2_MS = 2 * 24 * 60 * 60 * 1000;
 
+/**
+ * Resolves a single Day+2-ready lead: CF-converted -> ConvertedByCF
+ * (pre-analysis discarded, moot). Otherwise acts on preAnalysisVerdict —
+ * "ReApproach" creates the VendorReengagement row and moves the lead to
+ * ReEngagement; "NoSignal" (or never analyzed) just clears the
+ * check-requested flag and leaves it in Base. Shared by the live
+ * auto-check path (POST, when HubSpot is configured) and the manual
+ * operator PATCH (when it isn't).
+ */
+async function resolveLead(lead: Lead, convertedByCF: boolean) {
+  if (convertedByCF) {
+    return prisma.lead.update({
+      where: { id: lead.id },
+      data: { stage: "ConvertedByCF", d2CheckRequestedAt: null, d2CheckCompletedAt: new Date() },
+    });
+  }
+
+  if (lead.preAnalysisVerdict === "ReApproach") {
+    const [, updatedLead] = await prisma.$transaction([
+      prisma.vendorReengagement.create({
+        data: {
+          leadId: lead.id,
+          originalVendorReason: `${lead.category} — see pre-analysis note`,
+          suggestedVendor: lead.preAnalysisSuggestedVendor,
+          remark: lead.preAnalysisNote ?? "Re-approach — see pre-analysis note.",
+          statusChangeDate: lead.statusChangeDate ?? lead.firstSeenDate,
+        },
+      }),
+      prisma.lead.update({
+        where: { id: lead.id },
+        data: { stage: "ReEngagement", d2CheckRequestedAt: null, d2CheckCompletedAt: new Date() },
+      }),
+    ]);
+    return updatedLead;
+  }
+
+  return prisma.lead.update({
+    where: { id: lead.id },
+    data: { d2CheckRequestedAt: null, d2CheckCompletedAt: new Date() },
+  });
+}
+
 // POST /api/d2-checker — click "Check Status" for leads whose Day+2 wait
-// has elapsed. Sets d2CheckRequestedAt, so the UI shows "Checking…". A
-// human operator picks up requested leads in the Claude Code session for
-// a live HubSpot lifecyclestage lookup (this deployed app has no live
-// HubSpot API access), then calls PATCH below with the outcome.
+// has elapsed.
+//
+// When HUBSPOT_PRIVATE_APP_TOKEN is configured, this resolves each ready
+// lead immediately with a live HubSpot lookup — no manual step needed.
+// When it isn't, falls back to the original behavior: sets
+// d2CheckRequestedAt (UI shows "Checking…") for a human operator to pick
+// up in a Claude Code session and resolve via PATCH below.
+//
 // Body: { leadId } or { leadIds: string[] } for a bulk "Check all ready" action.
 export async function POST(req: NextRequest) {
   const body = await req.json();
@@ -26,7 +74,6 @@ export async function POST(req: NextRequest) {
       category: { in: ["Unapproved", "SentToQA", "QAOnHold"] },
       d2CheckRequestedAt: null,
     },
-    select: { id: true, statusChangeDate: true },
   });
 
   // A lead with no statusChangeDate (legacy data predating the upload
@@ -41,30 +88,42 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ queued: 0, message: "No leads are past their Day+2 wait yet." });
   }
 
-  await prisma.lead.updateMany({
-    where: { id: { in: ready.map((l) => l.id) } },
-    data: { d2CheckRequestedAt: new Date(), d2CheckCompletedAt: null },
-  });
+  if (!process.env.HUBSPOT_PRIVATE_APP_TOKEN) {
+    await prisma.lead.updateMany({
+      where: { id: { in: ready.map((l) => l.id) } },
+      data: { d2CheckRequestedAt: new Date(), d2CheckCompletedAt: null },
+    });
+    return NextResponse.json({ queued: ready.length, resolved: 0 });
+  }
 
-  return NextResponse.json({ queued: ready.length });
+  let resolved = 0;
+  const outcomes: Record<string, string> = {};
+  for (const lead of ready) {
+    try {
+      const status = await getContactStatus(lead.hubspotRecordId);
+      const updated = await resolveLead(lead, isConvertedStage(status));
+      outcomes[lead.id] = updated.stage;
+      resolved++;
+    } catch (err) {
+      if (err instanceof HubSpotNotConfiguredError) {
+        // Token got unset mid-loop (unlikely) — queue the rest for manual resolution.
+        await prisma.lead.update({
+          where: { id: lead.id },
+          data: { d2CheckRequestedAt: new Date(), d2CheckCompletedAt: null },
+        });
+      } else {
+        throw err;
+      }
+    }
+  }
+
+  return NextResponse.json({ queued: 0, resolved, outcomes });
 }
 
-// PATCH /api/d2-checker — called by the human operator (Claude Code session)
-// once the live HubSpot lookup for a requested lead comes back. This is the
-// single resolution step — no separate "Analyze" action, because the
-// vendor-fit verdict (preAnalysisVerdict) was already computed on Day 0:
-//
-// - convertedByCF: true  -> HubSpot shows Opportunity/Recon already. CF got
-//   there first. Lead.stage -> ConvertedByCF. The pre-analysis is discarded,
-//   it's moot now.
-// - convertedByCF: false -> still genuinely Unapproved/SentToQA/QAOnHold.
-//   Act directly on the lead's preAnalysisVerdict:
-//     - "ReApproach": create the VendorReengagement row from the
-//       pre-analysis note/vendor, Lead.stage -> ReEngagement.
-//     - "NoSignal" (or never analyzed): just clear the check-requested
-//       flag, lead stays in Base under its original category.
-//
-// Body: { leadId }
+// PATCH /api/d2-checker — manual fallback for when HubSpot isn't
+// configured yet: called by the human operator (Claude Code session) once
+// the live HubSpot lookup for a requested lead comes back.
+// Body: { leadId, convertedByCF }
 export async function PATCH(req: NextRequest) {
   const { leadId, convertedByCF } = await req.json();
 
@@ -80,36 +139,12 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "Lead not found" }, { status: 404 });
   }
 
-  if (convertedByCF) {
-    const updated = await prisma.lead.update({
-      where: { id: leadId },
-      data: { stage: "ConvertedByCF", d2CheckRequestedAt: null, d2CheckCompletedAt: new Date() },
-    });
-    return NextResponse.json({ outcome: "ConvertedByCF", lead: updated });
-  }
+  const updated = await resolveLead(lead, convertedByCF);
+  const outcome = convertedByCF
+    ? "ConvertedByCF"
+    : lead.preAnalysisVerdict === "ReApproach"
+      ? "MovedToReEngagement"
+      : "StayedInBase";
 
-  if (lead.preAnalysisVerdict === "ReApproach") {
-    const [, updatedLead] = await prisma.$transaction([
-      prisma.vendorReengagement.create({
-        data: {
-          leadId: lead.id,
-          originalVendorReason: `${lead.category} — see pre-analysis note`,
-          suggestedVendor: lead.preAnalysisSuggestedVendor,
-          remark: lead.preAnalysisNote ?? "Re-approach — see pre-analysis note.",
-          statusChangeDate: lead.statusChangeDate ?? lead.firstSeenDate,
-        },
-      }),
-      prisma.lead.update({
-        where: { id: leadId },
-        data: { stage: "ReEngagement", d2CheckRequestedAt: null, d2CheckCompletedAt: new Date() },
-      }),
-    ]);
-    return NextResponse.json({ outcome: "MovedToReEngagement", lead: updatedLead });
-  }
-
-  const updated = await prisma.lead.update({
-    where: { id: leadId },
-    data: { d2CheckRequestedAt: null, d2CheckCompletedAt: new Date() },
-  });
-  return NextResponse.json({ outcome: "StayedInBase", lead: updated });
+  return NextResponse.json({ outcome, lead: updated });
 }
