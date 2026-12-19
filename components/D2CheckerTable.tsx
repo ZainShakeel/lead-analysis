@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from "react";
 import { CATEGORY_LABELS } from "@/lib/categoryMap";
+import { IconExternalLink } from "@/components/icons";
 import type { LeadCategory } from "@prisma/client";
 
 export interface D2CheckerRow {
@@ -12,6 +13,8 @@ export interface D2CheckerRow {
   hubspotUrl: string;
   statusChangeDate: string | null;
   d2CheckRequestedAt: string | null;
+  d2CheckResult: "StillLeadStatus" | null;
+  d2CheckCompletedAt: string | null;
 }
 
 const DAY2_MS = 2 * 24 * 60 * 60 * 1000;
@@ -35,7 +38,7 @@ export function D2CheckerTable({ rows: initialRows }: { rows: D2CheckerRow[] }) 
   const readyIds = useMemo(
     () =>
       rows
-        .filter((r) => !r.d2CheckRequestedAt && (daysRemaining(r.statusChangeDate) ?? 0) <= 0)
+        .filter((r) => !r.d2CheckRequestedAt && !r.d2CheckResult && (daysRemaining(r.statusChangeDate) ?? 0) <= 0)
         .map((r) => r.id),
     [rows]
   );
@@ -50,7 +53,9 @@ export function D2CheckerTable({ rows: initialRows }: { rows: D2CheckerRow[] }) 
     if (data.queued > 0) {
       setRows((prev) =>
         prev.map((r) =>
-          leadIds.includes(r.id) ? { ...r, d2CheckRequestedAt: new Date().toISOString() } : r
+          leadIds.includes(r.id)
+            ? { ...r, d2CheckRequestedAt: new Date().toISOString(), d2CheckResult: null }
+            : r
         )
       );
     }
@@ -59,7 +64,7 @@ export function D2CheckerTable({ rows: initialRows }: { rows: D2CheckerRow[] }) 
   if (rows.length === 0) {
     return (
       <div className="rounded-xl border border-[#E6E6E6] bg-white py-16 text-center text-sm text-gray-500">
-        No Unapproved / Sent to QA / QA On Hold leads waiting on their Day+2 check right now.
+        No leads match this filter.
       </div>
     );
   }
@@ -91,6 +96,8 @@ export function D2CheckerTable({ rows: initialRows }: { rows: D2CheckerRow[] }) 
             <th className="px-4 py-2 font-medium">Category</th>
             <th className="px-4 py-2 font-medium">Status Change Date</th>
             <th className="px-4 py-2 font-medium">Day+2 Status</th>
+            <th className="px-4 py-2 font-medium">Check Result</th>
+            <th className="px-4 py-2"></th>
             <th className="px-4 py-2"></th>
           </tr>
         </thead>
@@ -98,17 +105,11 @@ export function D2CheckerTable({ rows: initialRows }: { rows: D2CheckerRow[] }) 
           {rows.map((row) => {
             const remaining = daysRemaining(row.statusChangeDate);
             const isReady = remaining === null || remaining <= 0;
+            const canCheck = isReady && !row.d2CheckRequestedAt && !row.d2CheckResult;
             return (
               <tr key={row.id} className="border-b border-[#F0F0F0] last:border-0">
-                <td className="px-4 py-3">
-                  <a
-                    href={row.hubspotUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="font-medium text-[#072929] hover:underline"
-                  >
-                    {row.firstName} {row.lastName}
-                  </a>
+                <td className="px-4 py-3 font-medium text-[#072929] whitespace-nowrap">
+                  {row.firstName} {row.lastName ?? ""}
                 </td>
                 <td className="px-4 py-3 text-gray-600">{CATEGORY_LABELS[row.category]}</td>
                 <td className="px-4 py-3 text-gray-600">
@@ -122,6 +123,8 @@ export function D2CheckerTable({ rows: initialRows }: { rows: D2CheckerRow[] }) 
                       <span className="h-1.5 w-1.5 rounded-full bg-blue-500 animate-pulse" />
                       Checking…
                     </span>
+                  ) : row.d2CheckResult ? (
+                    <span className="font-medium text-[#3C6B10]">D+2 Completed</span>
                   ) : remaining === null ? (
                     <span className="text-gray-400" title="Legacy lead with no recorded status-change date — can't compute a Day+2 countdown. Check manually in HubSpot.">
                       Unknown wait — check manually
@@ -134,8 +137,30 @@ export function D2CheckerTable({ rows: initialRows }: { rows: D2CheckerRow[] }) 
                     </span>
                   )}
                 </td>
+                <td className="px-4 py-3">
+                  {row.d2CheckResult === "StillLeadStatus" ? (
+                    <span
+                      className="text-gray-600"
+                      title={row.d2CheckCompletedAt ? `Checked ${new Date(row.d2CheckCompletedAt).toLocaleString()}` : undefined}
+                    >
+                      Still Lead status — eligible for re-engagement analysis
+                    </span>
+                  ) : (
+                    <span className="text-gray-300">—</span>
+                  )}
+                </td>
+                <td className="px-4 py-3">
+                  <a
+                    href={row.hubspotUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-[#072929] font-medium hover:text-[#5f9132] whitespace-nowrap"
+                  >
+                    Open <IconExternalLink width={14} height={14} />
+                  </a>
+                </td>
                 <td className="px-4 py-3 text-right">
-                  {isReady && !row.d2CheckRequestedAt && (
+                  {canCheck && (
                     <button
                       onClick={async () => {
                         setChecking(row.id);

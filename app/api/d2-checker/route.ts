@@ -46,8 +46,35 @@ export async function POST(req: NextRequest) {
 
   await prisma.lead.updateMany({
     where: { id: { in: ready.map((l) => l.id) } },
-    data: { d2CheckRequestedAt: new Date() },
+    data: { d2CheckRequestedAt: new Date(), d2CheckResult: null, d2CheckCompletedAt: null },
   });
 
   return NextResponse.json({ queued: ready.length });
+}
+
+// PATCH /api/d2-checker — called by the human operator (Claude Code session)
+// once the live HubSpot lookup for a requested lead comes back and it's
+// staying in Base (i.e. NOT moved to ConvertedByCF, which is a plain
+// Lead.stage update elsewhere). Records the outcome so the table shows a
+// persistent result instead of reverting to no information after the
+// "Checking…" state clears.
+// Body: { leadId } or { leadIds: string[] }
+export async function PATCH(req: NextRequest) {
+  const body = await req.json();
+  const leadIds: string[] = body.leadIds ?? (body.leadId ? [body.leadId] : []);
+
+  if (leadIds.length === 0) {
+    return NextResponse.json({ error: "leadId or leadIds is required" }, { status: 400 });
+  }
+
+  const result = await prisma.lead.updateMany({
+    where: { id: { in: leadIds } },
+    data: {
+      d2CheckRequestedAt: null,
+      d2CheckResult: "StillLeadStatus",
+      d2CheckCompletedAt: new Date(),
+    },
+  });
+
+  return NextResponse.json({ updated: result.count });
 }
