@@ -3,7 +3,10 @@ import { PageHeader } from "@/components/PageHeader";
 import { ReEngagementTable, type VendorReengagementRow } from "@/components/ReEngagementTable";
 import { Pagination, PAGE_SIZE } from "@/components/Pagination";
 import { PushedFilter } from "@/components/PushedFilter";
+import { DerivedTabFilters } from "@/components/DerivedTabFilters";
 import { ExportButton } from "@/components/ExportButton";
+import { SOURCE_LABEL_TO_DB_VALUE, type SourceOption } from "@/lib/sourceLabels";
+import { getVendorCategoryOptions } from "@/lib/vendorCategoryOptions";
 import type { Prisma } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
@@ -11,17 +14,27 @@ export const dynamic = "force-dynamic";
 export default async function ReEngagementPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string; pushed?: string }>;
+  searchParams: Promise<{ page?: string; pushed?: string; team?: string; category?: string }>;
 }) {
-  const { page, pushed } = await searchParams;
+  const { page, pushed, team, category } = await searchParams;
   const currentPage = Math.max(1, parseInt(page ?? "1", 10) || 1);
   const pushedFilter: "all" | "yes" | "no" =
     pushed === "yes" || pushed === "no" ? pushed : "all";
 
-  const where: Prisma.VendorReengagementWhereInput =
-    pushedFilter === "all" ? {} : { notePushed: pushedFilter === "yes" };
+  const leadWhere: Prisma.LeadWhereInput = {};
+  if (team) {
+    leadWhere.recentLeadSource = SOURCE_LABEL_TO_DB_VALUE[team as SourceOption] ?? team;
+  }
+  if (category) {
+    leadWhere.vendorCategory = { contains: category, mode: "insensitive" };
+  }
 
-  const [totalCount, results] = await Promise.all([
+  const where: Prisma.VendorReengagementWhereInput = {
+    ...(pushedFilter === "all" ? {} : { notePushed: pushedFilter === "yes" }),
+    ...(team || category ? { lead: leadWhere } : {}),
+  };
+
+  const [totalCount, results, categoryOptions] = await Promise.all([
     prisma.vendorReengagement.count({ where }),
     prisma.vendorReengagement.findMany({
       where,
@@ -30,6 +43,7 @@ export default async function ReEngagementPage({
       skip: (currentPage - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
     }),
+    getVendorCategoryOptions(),
   ]);
 
   const rows: VendorReengagementRow[] = results.map((r) => ({
