@@ -183,7 +183,16 @@ function buildLeadData(
     notesForLeadHealth: pick(row, "Notes for Lead Health"),
     sdrQaNotes: pick(row, "Unapproved for SDR Notes", "SDR Notes", "QA Notes"),
     hubspotUrl: hubspotUrlFor(recordId),
-    statusChangeDate: parseDate(pick(row, "Status Change Date")) ?? new Date(),
+    // HubSpot exports never actually have a "Status Change Date" column —
+    // "Last Activity Date" is the real proxy for when this lead's status
+    // last moved. Falling back to "today" here silently broke the Day+2
+    // wait rule for every Unapproved/QAOnHold lead (they'd never look old
+    // enough), so prefer real dates from the export over the upload date.
+    statusChangeDate:
+      parseDate(pick(row, "Status Change Date")) ??
+      parseDate(pick(row, "Last Activity Date")) ??
+      parseDate(pick(row, "Lead Date", "Create Date")) ??
+      new Date(),
     uploadSnapshotId,
   };
 }
