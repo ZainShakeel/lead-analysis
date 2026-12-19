@@ -83,6 +83,14 @@ model Lead {
   notesForLeadHealth String? @db.Text
   sdrQaNotes         String? @db.Text
 
+  // Whichever of HubSpot's "SDR Sub Status - NQL" / "SDR Sub Status - Not
+  // Interested" / "SDR Sub Status - Follow Up" columns is populated for
+  // this lead — e.g. "Wrong Number", "Unreachable", "Missing Information",
+  // "Unresponsive". Drives automatic Alternative Number research: NI/NQL
+  // leads with a contact-info-related sub-status get researched without
+  // needing a human/transcript read.
+  sdrSubStatus String?
+
   hubspotUrl String
 
   stage LeadStage @default(Base)

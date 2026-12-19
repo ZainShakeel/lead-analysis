@@ -14,6 +14,7 @@ export default function UploadPage() {
     skippedExisting: number;
     skippedUnmappedStatus: number;
     autoResearched: number;
+    sentToLeadNurturing: number;
   } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -103,6 +104,7 @@ export default function UploadPage() {
             <li>Already seen (skipped): {result.skippedExisting}</li>
             <li>Unmapped status (skipped): {result.skippedUnmappedStatus}</li>
             <li>Alternate numbers auto-researched: {result.autoResearched}</li>
+            <li>Sent to Lead Nurturing (no callable number): {result.sentToLeadNurturing}</li>
           </ul>
         </div>
       )}

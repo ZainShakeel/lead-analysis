@@ -33,31 +33,54 @@ export interface IngestResult {
   skippedExisting: number;
   skippedUnmappedStatus: number;
   autoResearched: number;
+  sentToLeadNurturing: number;
 }
 
 function remarkFor(contactOwner: string | null | undefined, number: string, sourceLabel: string): string {
   return `@${contactOwner ?? "Contact Owner"} Number Updated: ${number}\nAlternative Contact Found: ${sourceLabel}\n@Umer Faraz @Khawaja Muhammad Yussaf`;
 }
 
+// Sub-status values (from "SDR Sub Status - NQL" / "- Not Interested" /
+// "- Follow Up") that indicate a contact-info problem rather than a
+// genuine disqualification — these are the leads worth researching an
+// alternate number for, per the user's explicit pipeline spec.
+const NUMBER_ISSUE_PATTERN = /wrong number|unreachable|missing information|unresponsive|no answer|invalid number|disconnected/i;
+
+function hasNumberIssue(lead: Pick<Lead, "category" | "sdrSubStatus">): boolean {
+  if (lead.category === "Unresponsive") return true;
+  if ((lead.category === "NI" || lead.category === "NQL") && lead.sdrSubStatus) {
+    return NUMBER_ISSUE_PATTERN.test(lead.sdrSubStatus);
+  }
+  return false;
+}
+
 /**
- * For a newly-ingested Unresponsive lead with no usable phone on file,
- * tries Apollo then GetLeads for an alternate number and creates an
- * AlternateNumber row (stage moved to AlternativeNumbers). Silently does
- * nothing if neither API key is configured yet (findAlternateNumber
- * returns null in that case) — this never blocks the upload itself.
+ * For a newly-ingested lead whose category/sub-status indicates a
+ * contact-info problem (Unresponsive, or NI/NQL with a Wrong
+ * Number/Unreachable/Missing Information/etc. sub-status), tries Apollo
+ * then GetLeads for an alternate number. A found, callable number moves
+ * the lead to Alternative Numbers; a DNC-flagged or not-found result
+ * moves it to Lead Nurturing instead (per spec — not callable, so it
+ * doesn't stay in active outreach). Silently does nothing if neither API
+ * key is configured yet (findAlternateNumber returns null in that case)
+ * — this never blocks the upload itself, and the lead is simply left in
+ * its base category tab for a later manual research pass.
  */
-async function autoResearchIfEligible(lead: Lead): Promise<boolean> {
-  if (lead.category !== "Unresponsive") return false;
-  if (lead.phone && lead.phone.trim() !== "") return false;
+async function autoResearchIfEligible(lead: Lead): Promise<"found" | "nurturing" | "skipped"> {
+  if (!hasNumberIssue(lead)) return "skipped";
+  if (lead.phone && lead.phone.trim() !== "") return "skipped";
 
   const result = await findAlternateNumber(lead).catch(() => null);
-  if (!result) return false;
+  if (!result) return "skipped";
+
+  if (result.doNotCall) {
+    await prisma.lead.update({ where: { id: lead.id }, data: { stage: "LeadNurturing" } });
+    return "nurturing";
+  }
 
   const sourceLabel =
     result.source === "Apollo" ? "Apollo waterfall phone enrichment" : "GetLeads contact lookup";
-  const verificationStatus = result.doNotCall
-    ? "DO NOT CALL — found via " + result.source
-    : `Found via ${result.source} (unverified by human)`;
+  const verificationStatus = `Found via ${result.source} (unverified by human)`;
 
   await prisma.$transaction([
     prisma.alternateNumber.create({
@@ -73,7 +96,7 @@ async function autoResearchIfEligible(lead: Lead): Promise<boolean> {
     prisma.lead.update({ where: { id: lead.id }, data: { stage: "AlternativeNumbers" } }),
   ]);
 
-  return true;
+  return "found";
 }
 
 /**
@@ -100,6 +123,7 @@ export async function ingestUpload(buffer: Buffer, fileName: string): Promise<In
   let skippedExisting = 0;
   let skippedUnmappedStatus = 0;
   let autoResearched = 0;
+  let sentToLeadNurturing = 0;
 
   const snapshot = await prisma.uploadSnapshot.create({
     data: { rawRowCount, newLeadCount: 0, fileName },
@@ -144,9 +168,9 @@ export async function ingestUpload(buffer: Buffer, fileName: string): Promise<In
       where: { hubspotRecordId: { in: toInsert.map((l) => l.hubspotRecordId) } },
     });
     for (const lead of createdLeads) {
-      if (await autoResearchIfEligible(lead)) {
-        autoResearched++;
-      }
+      const outcome = await autoResearchIfEligible(lead);
+      if (outcome === "found") autoResearched++;
+      else if (outcome === "nurturing") sentToLeadNurturing++;
     }
   }
 
@@ -160,7 +184,14 @@ export async function ingestUpload(buffer: Buffer, fileName: string): Promise<In
     data: { newLeadCount, categoryBreakdown },
   });
 
-  return { rawRowCount, newLeadCount, skippedExisting, skippedUnmappedStatus, autoResearched };
+  return {
+    rawRowCount,
+    newLeadCount,
+    skippedExisting,
+    skippedUnmappedStatus,
+    autoResearched,
+    sentToLeadNurturing,
+  };
 }
 
 function buildLeadData(
@@ -182,6 +213,12 @@ function buildLeadData(
     contactOwner: pick(row, "Contact Owner", "Owner"),
     notesForLeadHealth: pick(row, "Notes for Lead Health"),
     sdrQaNotes: pick(row, "Unapproved for SDR Notes", "SDR Notes", "QA Notes"),
+    sdrSubStatus: pick(
+      row,
+      "SDR Sub Status - NQL",
+      "SDR Sub Status - Not Interested",
+      "SDR Sub Status - Follow Up"
+    ),
     hubspotUrl: hubspotUrlFor(recordId),
     // HubSpot exports never actually have a "Status Change Date" column —
     // "Last Activity Date" is the real proxy for when this lead's status
