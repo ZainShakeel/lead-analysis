@@ -122,6 +122,19 @@ model Lead {
   d2CheckResult      D2CheckResult?
   d2CheckCompletedAt DateTime?
 
+  // Set when the D+2 Checker's "Analyze" button is clicked for a lead whose
+  // d2CheckResult came back "StillLeadStatus" — requests the vendor-fit
+  // re-engagement analysis (same human-operator-in-Claude-Code-session
+  // pattern as d2CheckRequestedAt, since this requires reading HubSpot call
+  // transcripts, not just a status lookup). Cleared once the operator
+  // records reengagementAnalysisResult.
+  reengagementAnalysisRequestedAt DateTime?
+  // Outcome of that analysis: did the lead qualify and move to the
+  // ReEngagement stage, or did it get analyzed and found not eligible
+  // (stays in Base, in its original Unapproved/SentToQA/QAOnHold category)?
+  reengagementAnalysisResult      ReengagementAnalysisResult?
+  reengagementAnalysisCompletedAt DateTime?
+
   firstSeenDate DateTime @default(now())
 
   uploadSnapshotId String?
@@ -173,6 +186,17 @@ enum D2CheckResult {
   // in Unapproved/QA On Hold/Sent to QA — eligible for vendor-reengagement
   // analysis next.
   StillLeadStatus
+}
+
+// Outcome of the D+2 Checker's follow-up vendor-fit re-engagement analysis,
+// run only on leads whose d2CheckResult was StillLeadStatus.
+enum ReengagementAnalysisResult {
+  // Lead qualified — Lead.stage moved to ReEngagement (self-explanatory
+  // there too, this just records that the analysis is what did it).
+  MovedToReEngagement
+  // Analyzed but no genuine re-approach signal found — lead stays in Base,
+  // under its original Unapproved/SentToQA/QAOnHold category.
+  StayedInBase
 }
 
 enum AnalysisJobStatus {

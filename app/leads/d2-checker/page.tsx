@@ -11,7 +11,16 @@ const D2_CATEGORIES: LeadCategory[] = ["Unapproved", "SentToQA", "QAOnHold"];
 
 const DAY2_MS = 2 * 24 * 60 * 60 * 1000;
 
-type D2StatusFilter = "all" | "waiting" | "ready" | "checking" | "done";
+type D2StatusFilter =
+  | "all"
+  | "waiting"
+  | "ready"
+  | "checking"
+  | "done"
+  | "analyzing"
+  | "analyzed";
+
+const STATUS_VALUES: D2StatusFilter[] = ["waiting", "ready", "checking", "done", "analyzing", "analyzed"];
 
 export default async function D2CheckerPage({
   searchParams,
@@ -20,10 +29,9 @@ export default async function D2CheckerPage({
 }) {
   const { page, leadCategory, status } = await searchParams;
   const currentPage = Math.max(1, parseInt(page ?? "1", 10) || 1);
-  const statusFilter: D2StatusFilter =
-    status === "waiting" || status === "ready" || status === "checking" || status === "done"
-      ? status
-      : "all";
+  const statusFilter: D2StatusFilter = STATUS_VALUES.includes(status as D2StatusFilter)
+    ? (status as D2StatusFilter)
+    : "all";
 
   const where: Prisma.LeadWhereInput = {
     stage: "Base",
@@ -35,8 +43,13 @@ export default async function D2CheckerPage({
 
   if (statusFilter === "checking") {
     where.d2CheckRequestedAt = { not: null };
+  } else if (statusFilter === "analyzing") {
+    where.reengagementAnalysisRequestedAt = { not: null };
+  } else if (statusFilter === "analyzed") {
+    where.reengagementAnalysisResult = { not: null };
   } else if (statusFilter === "done") {
     where.d2CheckResult = { not: null };
+    where.reengagementAnalysisResult = null;
   } else if (statusFilter === "waiting" || statusFilter === "ready") {
     where.d2CheckRequestedAt = null;
     where.d2CheckResult = null;
@@ -81,6 +94,13 @@ export default async function D2CheckerPage({
     d2CheckRequestedAt: l.d2CheckRequestedAt ? l.d2CheckRequestedAt.toISOString() : null,
     d2CheckResult: l.d2CheckResult,
     d2CheckCompletedAt: l.d2CheckCompletedAt ? l.d2CheckCompletedAt.toISOString() : null,
+    reengagementAnalysisRequestedAt: l.reengagementAnalysisRequestedAt
+      ? l.reengagementAnalysisRequestedAt.toISOString()
+      : null,
+    reengagementAnalysisResult: l.reengagementAnalysisResult,
+    reengagementAnalysisCompletedAt: l.reengagementAnalysisCompletedAt
+      ? l.reengagementAnalysisCompletedAt.toISOString()
+      : null,
   }));
 
   return (
@@ -116,6 +136,8 @@ function D2StatusFilterControl({
     { value: "ready", label: "Ready" },
     { value: "checking", label: "Checking" },
     { value: "done", label: "Checked" },
+    { value: "analyzing", label: "Analyzing" },
+    { value: "analyzed", label: "Analyzed" },
   ];
 
   function hrefFor(value: D2StatusFilter) {
@@ -129,7 +151,7 @@ function D2StatusFilterControl({
   }
 
   return (
-    <div className="inline-flex gap-1 rounded-lg border border-[#E0E0E0] bg-white p-1 shadow-sm">
+    <div className="inline-flex flex-wrap gap-1 rounded-lg border border-[#E0E0E0] bg-white p-1 shadow-sm">
       {options.map((opt) => (
         <a
           key={opt.value}
