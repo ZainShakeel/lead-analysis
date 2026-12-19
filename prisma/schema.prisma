@@ -105,35 +105,31 @@ model Lead {
   // Day+2 wait rule on Unapproved / SentToQA / QAOnHold before analysis.
   statusChangeDate DateTime?
 
+  // Vendor-fit re-approach analysis for Unapproved/SentToQA/QAOnHold leads
+  // runs on DAY 0 (as soon as the lead lands in one of those categories),
+  // not after the Day+2 wait — the wait is purely to give the CF team a
+  // chance to convert it themselves first, it's not what triggers analysis.
+  // A human operator (Claude Code session, reads HubSpot status-change
+  // notes + call transcripts + the vendor checklist) fills this in once;
+  // the D+2 Checker then just acts on the pre-computed verdict.
+  preAnalysisVerdict      PreAnalysisVerdict?
+  preAnalysisNote         String?  @db.Text
+  preAnalysisSuggestedVendor String?
+  preAnalysisCompletedAt  DateTime?
+
   // Set when the D+2 Checker's "Check Status" button is clicked (lead is
   // past its Day+2 wait) — marks it as requested, shown as "Checking…" in
   // the UI. A human operator picks up requested leads in the Claude Code
   // session for a live HubSpot lifecyclestage lookup (this deployed app
-  // has no live HubSpot API access), then either moves the lead to
-  // "ConvertedByCF" (CF team already converted it — excluded) or clears
-  // this field and runs vendor-reengagement analysis for leads that are
-  // still genuinely eligible, moving qualifying ones to "ReEngagement".
+  // has no live HubSpot API access). If HubSpot shows the lead already
+  // converted (Opportunity/Recon), the lead moves to "ConvertedByCF" —
+  // CF got there first, the pre-analysis is simply discarded. Otherwise
+  // the operator clears this field and acts directly on
+  // preAnalysisVerdict: "ReApproach" moves the lead straight to
+  // "ReEngagement" (carrying preAnalysisNote/preAnalysisSuggestedVendor
+  // into the VendorReengagement row), "NoSignal" leaves it in Base.
   d2CheckRequestedAt DateTime?
-  // Set alongside clearing d2CheckRequestedAt once the human operator's
-  // live HubSpot lookup comes back and the lead is staying in Base (i.e.
-  // it wasn't moved to ConvertedByCF) — records what was found so the
-  // D+2 Checker table can show a persistent "Still Lead Status" result
-  // instead of going back to showing nothing after a completed check.
-  d2CheckResult      D2CheckResult?
   d2CheckCompletedAt DateTime?
-
-  // Set when the D+2 Checker's "Analyze" button is clicked for a lead whose
-  // d2CheckResult came back "StillLeadStatus" — requests the vendor-fit
-  // re-engagement analysis (same human-operator-in-Claude-Code-session
-  // pattern as d2CheckRequestedAt, since this requires reading HubSpot call
-  // transcripts, not just a status lookup). Cleared once the operator
-  // records reengagementAnalysisResult.
-  reengagementAnalysisRequestedAt DateTime?
-  // Outcome of that analysis: did the lead qualify and move to the
-  // ReEngagement stage, or did it get analyzed and found not eligible
-  // (stays in Base, in its original Unapproved/SentToQA/QAOnHold category)?
-  reengagementAnalysisResult      ReengagementAnalysisResult?
-  reengagementAnalysisCompletedAt DateTime?
 
   firstSeenDate DateTime @default(now())
 
@@ -179,24 +175,15 @@ model UploadSnapshot {
 // HubSpot/Apollo/GetLeads review — no live third-party API access from
 // this deployed app yet), then fills in the result counts and flips
 // status to "Done" when finished.
-// Outcome of a D+2 Checker live HubSpot lookup, for leads NOT moved to
-// ConvertedByCF (that transition is self-explanatory via Lead.stage).
-enum D2CheckResult {
-  // HubSpot lifecyclestage/status confirms the lead is still genuinely
-  // in Unapproved/QA On Hold/Sent to QA — eligible for vendor-reengagement
-  // analysis next.
-  StillLeadStatus
-}
-
-// Outcome of the D+2 Checker's follow-up vendor-fit re-engagement analysis,
-// run only on leads whose d2CheckResult was StillLeadStatus.
-enum ReengagementAnalysisResult {
-  // Lead qualified — Lead.stage moved to ReEngagement (self-explanatory
-  // there too, this just records that the analysis is what did it).
-  MovedToReEngagement
-  // Analyzed but no genuine re-approach signal found — lead stays in Base,
-  // under its original Unapproved/SentToQA/QAOnHold category.
-  StayedInBase
+// Day-0 vendor-fit verdict for an Unapproved/SentToQA/QAOnHold lead —
+// computed once, up front, by comparing why HubSpot marked it that way
+// (its status-change notes) against call transcripts and the vendor
+// checklist. The D+2 Checker's "Check Status" click acts directly on this:
+// ReApproach -> moves to ReEngagement (if CF hasn't converted it first),
+// NoSignal -> stays in Base, no further action.
+enum PreAnalysisVerdict {
+  ReApproach
+  NoSignal
 }
 
 enum AnalysisJobStatus {

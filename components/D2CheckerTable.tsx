@@ -12,12 +12,11 @@ export interface D2CheckerRow {
   category: LeadCategory;
   hubspotUrl: string;
   statusChangeDate: string | null;
+  preAnalysisVerdict: "ReApproach" | "NoSignal" | null;
+  preAnalysisNote: string | null;
+  preAnalysisSuggestedVendor: string | null;
   d2CheckRequestedAt: string | null;
-  d2CheckResult: "StillLeadStatus" | null;
   d2CheckCompletedAt: string | null;
-  reengagementAnalysisRequestedAt: string | null;
-  reengagementAnalysisResult: "MovedToReEngagement" | "StayedInBase" | null;
-  reengagementAnalysisCompletedAt: string | null;
 }
 
 const DAY2_MS = 2 * 24 * 60 * 60 * 1000;
@@ -37,12 +36,17 @@ export function D2CheckerTable({ rows: initialRows }: { rows: D2CheckerRow[] }) 
   const [rows, setRows] = useState(initialRows);
   const [checking, setChecking] = useState<string | null>(null);
   const [checkingAll, setCheckingAll] = useState(false);
-  const [analyzing, setAnalyzing] = useState<string | null>(null);
 
   const readyIds = useMemo(
     () =>
       rows
-        .filter((r) => !r.d2CheckRequestedAt && !r.d2CheckResult && (daysRemaining(r.statusChangeDate) ?? 0) <= 0)
+        .filter(
+          (r) =>
+            r.preAnalysisVerdict &&
+            !r.d2CheckRequestedAt &&
+            !r.d2CheckCompletedAt &&
+            (daysRemaining(r.statusChangeDate) ?? 0) <= 0
+        )
         .map((r) => r.id),
     [rows]
   );
@@ -56,33 +60,7 @@ export function D2CheckerTable({ rows: initialRows }: { rows: D2CheckerRow[] }) 
     const data = await res.json();
     if (data.queued > 0) {
       setRows((prev) =>
-        prev.map((r) =>
-          leadIds.includes(r.id)
-            ? { ...r, d2CheckRequestedAt: new Date().toISOString(), d2CheckResult: null }
-            : r
-        )
-      );
-    }
-  }
-
-  async function requestAnalysis(leadId: string) {
-    const res = await fetch("/api/d2-checker/analyze", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ leadId }),
-    });
-    const data = await res.json();
-    if (data.queued > 0) {
-      setRows((prev) =>
-        prev.map((r) =>
-          r.id === leadId
-            ? {
-                ...r,
-                reengagementAnalysisRequestedAt: new Date().toISOString(),
-                reengagementAnalysisResult: null,
-              }
-            : r
-        )
+        prev.map((r) => (leadIds.includes(r.id) ? { ...r, d2CheckRequestedAt: new Date().toISOString() } : r))
       );
     }
   }
@@ -100,7 +78,7 @@ export function D2CheckerTable({ rows: initialRows }: { rows: D2CheckerRow[] }) 
       {readyIds.length > 0 && (
         <div className="px-4 py-3 border-b border-[#E4E4E4] flex items-center justify-between">
           <p className="text-sm text-gray-500">
-            {readyIds.length} lead(s) have completed their Day+2 wait and are ready to check.
+            {readyIds.length} analyzed lead(s) have completed their Day+2 wait and are ready to check.
           </p>
           <button
             onClick={async () => {
@@ -122,9 +100,8 @@ export function D2CheckerTable({ rows: initialRows }: { rows: D2CheckerRow[] }) 
               <th className="px-4 py-2 font-medium">Lead</th>
               <th className="px-4 py-2 font-medium">Category</th>
               <th className="px-4 py-2 font-medium">Status Change Date</th>
+              <th className="px-4 py-2 font-medium">Day-0 Analysis</th>
               <th className="px-4 py-2 font-medium">Day+2 Status</th>
-              <th className="px-4 py-2 font-medium">Check Result</th>
-              <th className="px-4 py-2 font-medium">Analysis Result</th>
               <th className="px-4 py-2"></th>
               <th className="px-4 py-2"></th>
             </tr>
@@ -132,12 +109,9 @@ export function D2CheckerTable({ rows: initialRows }: { rows: D2CheckerRow[] }) 
           <tbody>
             {rows.map((row) => {
               const remaining = daysRemaining(row.statusChangeDate);
-              const isReady = remaining === null || remaining <= 0;
-              const canCheck = isReady && !row.d2CheckRequestedAt && !row.d2CheckResult;
-              const canAnalyze =
-                row.d2CheckResult === "StillLeadStatus" &&
-                !row.reengagementAnalysisRequestedAt &&
-                !row.reengagementAnalysisResult;
+              const dayTwoReady = remaining === null || remaining <= 0;
+              const canCheck =
+                !!row.preAnalysisVerdict && dayTwoReady && !row.d2CheckRequestedAt && !row.d2CheckCompletedAt;
               return (
                 <tr key={row.id} className="border-b border-[#F0F0F0] last:border-0">
                   <td className="px-4 py-3 font-medium text-[#072929] whitespace-nowrap">
@@ -149,14 +123,35 @@ export function D2CheckerTable({ rows: initialRows }: { rows: D2CheckerRow[] }) 
                       ? new Date(row.statusChangeDate).toLocaleDateString(undefined, { dateStyle: "medium" })
                       : "—"}
                   </td>
+                  <td className="px-4 py-3">
+                    {row.preAnalysisVerdict === "ReApproach" ? (
+                      <span
+                        className="font-medium text-[#3C6B10]"
+                        title={
+                          [row.preAnalysisSuggestedVendor && `Vendor: ${row.preAnalysisSuggestedVendor}`, row.preAnalysisNote]
+                            .filter(Boolean)
+                            .join(" — ") || undefined
+                        }
+                      >
+                        Re-approach possible
+                        {row.preAnalysisSuggestedVendor ? ` — ${row.preAnalysisSuggestedVendor}` : ""}
+                      </span>
+                    ) : row.preAnalysisVerdict === "NoSignal" ? (
+                      <span className="text-gray-500">No re-approach signal</span>
+                    ) : (
+                      <span className="text-gray-400">Not yet analyzed</span>
+                    )}
+                  </td>
                   <td className="px-4 py-3 whitespace-nowrap">
                     {row.d2CheckRequestedAt ? (
                       <span className="inline-flex items-center gap-1.5 text-blue-700">
                         <span className="h-1.5 w-1.5 rounded-full bg-blue-500 animate-pulse" />
                         Checking…
                       </span>
-                    ) : row.d2CheckResult ? (
-                      <span className="font-medium text-[#3C6B10]">D+2 Completed</span>
+                    ) : row.d2CheckCompletedAt ? (
+                      <span className="font-medium text-[#3C6B10]">Stayed in {CATEGORY_LABELS[row.category]}</span>
+                    ) : !row.preAnalysisVerdict ? (
+                      <span className="text-gray-300">—</span>
                     ) : remaining === null ? (
                       <span
                         className="text-gray-400"
@@ -164,56 +159,12 @@ export function D2CheckerTable({ rows: initialRows }: { rows: D2CheckerRow[] }) 
                       >
                         Unknown wait — check manually
                       </span>
-                    ) : isReady ? (
+                    ) : dayTwoReady ? (
                       <span className="font-medium text-[#3C6B10]">D+2 Completed</span>
                     ) : (
                       <span className="text-amber-700">
                         {remaining} Day{remaining === 1 ? "" : "s"} Remaining
                       </span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 whitespace-nowrap">
-                    {row.d2CheckResult === "StillLeadStatus" ? (
-                      <span
-                        className="font-medium text-[#3C6B10]"
-                        title={row.d2CheckCompletedAt ? `Checked ${new Date(row.d2CheckCompletedAt).toLocaleString()}` : undefined}
-                      >
-                        Same Lead Status
-                      </span>
-                    ) : (
-                      <span className="text-gray-300">—</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 whitespace-nowrap">
-                    {row.reengagementAnalysisRequestedAt ? (
-                      <span className="inline-flex items-center gap-1.5 text-blue-700">
-                        <span className="h-1.5 w-1.5 rounded-full bg-blue-500 animate-pulse" />
-                        Analyzing…
-                      </span>
-                    ) : row.reengagementAnalysisResult === "MovedToReEngagement" ? (
-                      <span
-                        className="font-medium text-[#3C6B10]"
-                        title={
-                          row.reengagementAnalysisCompletedAt
-                            ? `Analyzed ${new Date(row.reengagementAnalysisCompletedAt).toLocaleString()}`
-                            : undefined
-                        }
-                      >
-                        Moved to Re-Engagement
-                      </span>
-                    ) : row.reengagementAnalysisResult === "StayedInBase" ? (
-                      <span
-                        className="text-gray-600"
-                        title={
-                          row.reengagementAnalysisCompletedAt
-                            ? `Analyzed ${new Date(row.reengagementAnalysisCompletedAt).toLocaleString()}`
-                            : undefined
-                        }
-                      >
-                        Stayed in {CATEGORY_LABELS[row.category]}
-                      </span>
-                    ) : (
-                      <span className="text-gray-300">—</span>
                     )}
                   </td>
                   <td className="px-4 py-3">
@@ -238,19 +189,6 @@ export function D2CheckerTable({ rows: initialRows }: { rows: D2CheckerRow[] }) 
                         className="rounded-md bg-[#072929] text-white text-xs font-medium px-3 py-1.5 hover:brightness-110 disabled:opacity-50 transition"
                       >
                         {checking === row.id ? "Requesting…" : "Check Status"}
-                      </button>
-                    )}
-                    {canAnalyze && (
-                      <button
-                        onClick={async () => {
-                          setAnalyzing(row.id);
-                          await requestAnalysis(row.id);
-                          setAnalyzing(null);
-                        }}
-                        disabled={analyzing === row.id}
-                        className="rounded-md bg-[#5f9132] text-white text-xs font-medium px-3 py-1.5 hover:brightness-110 disabled:opacity-50 transition"
-                      >
-                        {analyzing === row.id ? "Requesting…" : "Analyze"}
                       </button>
                     )}
                   </td>

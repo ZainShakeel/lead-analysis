@@ -11,16 +11,9 @@ const D2_CATEGORIES: LeadCategory[] = ["Unapproved", "SentToQA", "QAOnHold"];
 
 const DAY2_MS = 2 * 24 * 60 * 60 * 1000;
 
-type D2StatusFilter =
-  | "all"
-  | "waiting"
-  | "ready"
-  | "checking"
-  | "done"
-  | "analyzing"
-  | "analyzed";
+type D2StatusFilter = "all" | "unanalyzed" | "waiting" | "ready" | "checking" | "done";
 
-const STATUS_VALUES: D2StatusFilter[] = ["waiting", "ready", "checking", "done", "analyzing", "analyzed"];
+const STATUS_VALUES: D2StatusFilter[] = ["unanalyzed", "waiting", "ready", "checking", "done"];
 
 export default async function D2CheckerPage({
   searchParams,
@@ -41,18 +34,16 @@ export default async function D2CheckerPage({
         : { in: D2_CATEGORIES },
   };
 
-  if (statusFilter === "checking") {
+  if (statusFilter === "unanalyzed") {
+    where.preAnalysisVerdict = null;
+  } else if (statusFilter === "checking") {
     where.d2CheckRequestedAt = { not: null };
-  } else if (statusFilter === "analyzing") {
-    where.reengagementAnalysisRequestedAt = { not: null };
-  } else if (statusFilter === "analyzed") {
-    where.reengagementAnalysisResult = { not: null };
   } else if (statusFilter === "done") {
-    where.d2CheckResult = { not: null };
-    where.reengagementAnalysisResult = null;
+    where.d2CheckCompletedAt = { not: null };
   } else if (statusFilter === "waiting" || statusFilter === "ready") {
+    where.preAnalysisVerdict = { not: null };
     where.d2CheckRequestedAt = null;
-    where.d2CheckResult = null;
+    where.d2CheckCompletedAt = null;
   }
 
   // "waiting" vs "ready" both depend on statusChangeDate vs now, which
@@ -91,23 +82,18 @@ export default async function D2CheckerPage({
     category: l.category,
     hubspotUrl: l.hubspotUrl,
     statusChangeDate: l.statusChangeDate ? l.statusChangeDate.toISOString() : null,
+    preAnalysisVerdict: l.preAnalysisVerdict,
+    preAnalysisNote: l.preAnalysisNote,
+    preAnalysisSuggestedVendor: l.preAnalysisSuggestedVendor,
     d2CheckRequestedAt: l.d2CheckRequestedAt ? l.d2CheckRequestedAt.toISOString() : null,
-    d2CheckResult: l.d2CheckResult,
     d2CheckCompletedAt: l.d2CheckCompletedAt ? l.d2CheckCompletedAt.toISOString() : null,
-    reengagementAnalysisRequestedAt: l.reengagementAnalysisRequestedAt
-      ? l.reengagementAnalysisRequestedAt.toISOString()
-      : null,
-    reengagementAnalysisResult: l.reengagementAnalysisResult,
-    reengagementAnalysisCompletedAt: l.reengagementAnalysisCompletedAt
-      ? l.reengagementAnalysisCompletedAt.toISOString()
-      : null,
   }));
 
   return (
     <div className="max-w-6xl mx-auto py-8 px-6 md:px-10">
       <PageHeader
         title="D+2 Checker"
-        subtitle={`Unapproved / Sent to QA / QA On Hold leads wait here until 2 days after their status change date, so a human operator can verify in HubSpot that the CF team hasn't already converted them before vendor-reengagement analysis runs. ${totalCount} lead(s) matching.`}
+        subtitle={`Unapproved / Sent to QA / QA On Hold leads get their vendor-fit analysis on Day 0, then wait 2 days for the CF team to convert them on their own before "Check Status" verifies HubSpot and acts on the analysis. ${totalCount} lead(s) matching.`}
       />
       <div className="flex flex-wrap items-center gap-3 mb-4">
         <D2CategoryFilter current={leadCategory} searchParams={{ page, leadCategory, status }} categories={D2_CATEGORIES} />
@@ -132,12 +118,11 @@ function D2StatusFilterControl({
 }) {
   const options: { value: D2StatusFilter; label: string }[] = [
     { value: "all", label: "All" },
+    { value: "unanalyzed", label: "Not Yet Analyzed" },
     { value: "waiting", label: "Waiting" },
     { value: "ready", label: "Ready" },
     { value: "checking", label: "Checking" },
     { value: "done", label: "Checked" },
-    { value: "analyzing", label: "Analyzing" },
-    { value: "analyzed", label: "Analyzed" },
   ];
 
   function hrefFor(value: D2StatusFilter) {
