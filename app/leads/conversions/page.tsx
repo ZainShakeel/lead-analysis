@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/PageHeader";
 import { IconExternalLink } from "@/components/icons";
 import { Pagination, PAGE_SIZE } from "@/components/Pagination";
+import { ExpandableNote } from "@/components/ExpandableNote";
 
 export const dynamic = "force-dynamic";
 
@@ -49,20 +50,20 @@ export default async function ConversionsPage({
               </thead>
               <tbody className="divide-y divide-[#F0F0EE]">
                 {conversions.map((c) => (
-                  <tr key={c.id} className="hover:bg-[#F7F9F5] transition-colors">
-                    <td className="px-4 py-2.5 font-medium text-[#072929] whitespace-nowrap">
+                  <tr key={c.id} className="align-top hover:bg-[#F7F9F5] transition-colors">
+                    <td className="px-4 py-3 font-medium text-[#072929] whitespace-nowrap">
                       {c.lead.firstName} {c.lead.lastName}
                     </td>
-                    <td className="px-4 py-2.5 text-gray-600 whitespace-nowrap">
+                    <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
                       {c.vendor ?? <span className="text-gray-300">—</span>}
                     </td>
-                    <td className="px-4 py-2.5 max-w-md text-gray-600">
-                      {c.dgNote ?? <span className="text-gray-300">—</span>}
+                    <td className="px-4 py-3 text-gray-600">
+                      {c.dgNote ? <ExpandableNote text={c.dgNote} /> : <span className="text-gray-300">—</span>}
                     </td>
-                    <td className="px-4 py-2.5 text-gray-600 whitespace-nowrap">
+                    <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
                       {new Date(c.convertedAt).toLocaleDateString()}
                     </td>
-                    <td className="px-4 py-2.5">
+                    <td className="px-4 py-3">
                       <a
                         href={c.lead.hubspotUrl}
                         target="_blank"

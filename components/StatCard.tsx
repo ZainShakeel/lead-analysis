@@ -9,7 +9,7 @@ export function StatCard({
 }) {
   return (
     <div
-      className="group relative overflow-hidden rounded-2xl p-5 shadow-lg transition-transform duration-300"
+      className="group relative flex h-full flex-col justify-between overflow-hidden rounded-2xl px-5 py-4 shadow-lg transition-transform duration-300"
       style={{
         background: "linear-gradient(145deg, #0B3B3B 0%, #072929 55%, #041818 100%)",
       }}
@@ -31,9 +31,11 @@ export function StatCard({
         aria-hidden
       />
 
-      <p className="relative text-xs font-medium uppercase tracking-wider text-white/55">{label}</p>
+      <p className="relative min-h-[2.2em] text-[11px] font-medium uppercase leading-tight tracking-wider text-white/55">
+        {label}
+      </p>
       <p
-        className="relative text-3xl font-bold mt-2 text-white"
+        className="relative text-3xl font-bold text-white"
         style={{ textShadow: `0 0 18px ${accent}33` }}
       >
         {value}

@@ -115,7 +115,7 @@ export default async function DashboardPage({
         }
       />
 
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 items-stretch gap-4 mb-8">
         {[
           { label: "Total Leads", value: totalLeads, accent: "#8FD6FF" },
           { label: "Target Leads", value: targetLeadsCount, accent: "#B1FA63" },
@@ -126,7 +126,7 @@ export default async function DashboardPage({
         ].map((card, i) => (
           <div
             key={card.label}
-            className="animate-dashboard-in transition-transform duration-300 hover:-translate-y-1 hover:scale-[1.02]"
+            className="animate-dashboard-in h-full transition-transform duration-300 hover:-translate-y-1 hover:scale-[1.02]"
             style={{ animationDelay: `${i * 60}ms` }}
           >
             <StatCard label={card.label} value={card.value} accent={card.accent} />
