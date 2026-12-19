@@ -18,6 +18,7 @@ export default async function DailyRunLogPage() {
   const runs = await prisma.uploadSnapshot.findMany({
     orderBy: { uploadDate: "desc" },
     take: 60,
+    include: { analysisJobs: true },
   });
 
   return (
@@ -35,7 +36,11 @@ export default async function DailyRunLogPage() {
         <div className="space-y-4">
           {runs.map((run) => {
             const breakdown = (run.categoryBreakdown as Record<string, number> | null) ?? null;
-            const analyzed = run.analyzedAt != null;
+            const jobs = run.analysisJobs;
+            const allJobsQueued = jobs.length > 0;
+            const allJobsDone = jobs.length > 0 && jobs.every((j) => j.status === "Done");
+            const sum = (field: keyof (typeof jobs)[number]) =>
+              jobs.reduce((total, j) => total + (((j[field] as number | null) ?? 0)), 0);
 
             return (
               <div key={run.id} className="rounded-xl border border-[#E6E6E6] bg-white p-5 shadow-sm">
@@ -54,14 +59,22 @@ export default async function DailyRunLogPage() {
                   </div>
                   <span
                     className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium ${
-                      analyzed
+                      allJobsDone
                         ? "bg-[#EAF7DC] text-[#5f9132]"
-                        : run.newLeadCount > 0
-                          ? "bg-[#FFF3E0] text-[#B45309]"
-                          : "bg-gray-100 text-gray-500"
+                        : allJobsQueued
+                          ? "bg-[#E3F0FF] text-[#2563EB]"
+                          : run.newLeadCount > 0
+                            ? "bg-[#FFF3E0] text-[#B45309]"
+                            : "bg-gray-100 text-gray-500"
                     }`}
                   >
-                    {analyzed ? "Analyzed" : run.newLeadCount > 0 ? "Analysis pending" : "No new leads"}
+                    {allJobsDone
+                      ? "Analyzed"
+                      : allJobsQueued
+                        ? "Analysis in progress"
+                        : run.newLeadCount > 0
+                          ? "Analysis pending"
+                          : "No new leads"}
                   </span>
                 </div>
 
@@ -83,12 +96,12 @@ export default async function DailyRunLogPage() {
                   </div>
                 )}
 
-                {analyzed && (
+                {allJobsQueued && (
                   <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    <StatPill label="Target Leads" value={run.targetLeadsCount ?? 0} />
-                    <StatPill label="Alternative Numbers" value={run.alternativeNumbersCount ?? 0} />
-                    <StatPill label="Re-Engagement" value={run.reEngagementCount ?? 0} />
-                    <StatPill label="Lead Nurturing" value={run.leadNurturingCount ?? 0} />
+                    <StatPill label="Target Leads" value={sum("targetLeadsCount")} />
+                    <StatPill label="Alternative Numbers" value={sum("alternativeNumbersCount")} />
+                    <StatPill label="Re-Engagement" value={sum("reEngagementCount")} />
+                    <StatPill label="Lead Nurturing" value={sum("leadNurturingCount")} />
                   </div>
                 )}
               </div>

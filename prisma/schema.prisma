@@ -58,6 +58,12 @@ enum LeadStage {
   // a slower-cadence nurture track instead of staying in active outreach.
   LeadNurturing
   Resolved
+  // Discovered at the Day+2 re-check (before Re-Engagement vendor-fit
+  // analysis runs on an Unapproved/QA-On-Hold lead): the lead's HubSpot
+  // lifecyclestage had already moved to Opportunity/Recon, meaning the CF
+  // team converted it on their own in the meantime. Excluded from
+  // Re-Engagement — it's their conversion, not a re-approach candidate.
+  ConvertedByCF
 }
 
 model Lead {
@@ -127,21 +133,48 @@ model UploadSnapshot {
   fileName      String?
 
   // Category breakdown of the leads newly added by this upload, e.g.
-  // {"NQL": 998, "NI": 372, "Unapproved": 51, "QAOnHold": 3}. Null until
-  // the post-upload analysis pass runs and fills it in.
+  // {"NQL": 998, "NI": 372, "Unapproved": 51, "QAOnHold": 3}. Computed at
+  // upload time and shown immediately — drives the per-category "Analyze"
+  // buttons on the upload page.
   categoryBreakdown Json?
 
-  // How many of this upload's new leads were flagged into each derived
-  // tab by the analysis pass that follows ingestion. Null until that pass
-  // runs (ingestion alone only creates base-category rows).
-  targetLeadsCount      Int?
+  leads         Lead[]
+  analysisJobs  AnalysisJob[]
+}
+
+// One row per (upload, category) pair — tracks the "Analyze" button's
+// queue/result for that category's newly-ingested leads. Created with
+// status "Queued" when the user clicks Analyze on the upload page; a
+// human operator picks up Queued jobs in the Claude Code session (deep
+// HubSpot/Apollo/GetLeads review — no live third-party API access from
+// this deployed app yet), then fills in the result counts and flips
+// status to "Done" when finished.
+enum AnalysisJobStatus {
+  Queued
+  Running
+  Done
+}
+
+model AnalysisJob {
+  id               String            @id @default(cuid())
+  uploadSnapshotId String
+  uploadSnapshot   UploadSnapshot    @relation(fields: [uploadSnapshotId], references: [id])
+  category         LeadCategory
+  status           AnalysisJobStatus @default(Queued)
+
+  leadCount             Int  // how many leads in this category were queued
+  targetLeadsCount       Int?
   alternativeNumbersCount Int?
-  reEngagementCount     Int?
-  leadNurturingCount    Int?
+  reEngagementCount      Int?
+  leadNurturingCount     Int?
+  convertedByCFCount     Int?
+  remainingValidCount    Int?
 
-  analyzedAt DateTime?
+  queuedAt   DateTime  @default(now())
+  startedAt  DateTime?
+  finishedAt DateTime?
 
-  leads Lead[]
+  @@unique([uploadSnapshotId, category])
 }
 
 // Populated for NI/NQL leads flagged for the "Target Leads" tab: the SDR's

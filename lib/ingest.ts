@@ -28,12 +28,14 @@ function parseDate(value: string | undefined): Date | null {
 }
 
 export interface IngestResult {
+  uploadSnapshotId: string;
   rawRowCount: number;
   newLeadCount: number;
   skippedExisting: number;
   skippedUnmappedStatus: number;
   autoResearched: number;
   sentToLeadNurturing: number;
+  categoryBreakdown: Record<string, number>;
 }
 
 function remarkFor(contactOwner: string | null | undefined, number: string, sourceLabel: string): string {
@@ -187,12 +189,14 @@ export async function ingestUpload(buffer: Buffer, fileName: string): Promise<In
   });
 
   return {
+    uploadSnapshotId: snapshot.id,
     rawRowCount,
     newLeadCount,
     skippedExisting,
     skippedUnmappedStatus,
     autoResearched,
     sentToLeadNurturing,
+    categoryBreakdown,
   };
 }
 
