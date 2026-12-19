@@ -126,3 +126,11 @@ export const IconSprout = (p: SVGProps<SVGSVGElement>) => (
     <path d="M12 12c0-3-2.5-5-6-5 0 3.5 2.5 5 6 5Z" />
   </Icon>
 );
+
+export const IconClipboardList = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <rect x="5" y="4" width="14" height="17" rx="2" />
+    <path d="M9 3h6a1 1 0 0 1 1 1v1H8V4a1 1 0 0 1 1-1Z" />
+    <path d="M8 10h8M8 14h8M8 18h5" />
+  </Icon>
+);

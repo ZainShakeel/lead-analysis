@@ -118,6 +118,21 @@ model UploadSnapshot {
   newLeadCount  Int
   fileName      String?
 
+  // Category breakdown of the leads newly added by this upload, e.g.
+  // {"NQL": 998, "NI": 372, "Unapproved": 51, "QAOnHold": 3}. Null until
+  // the post-upload analysis pass runs and fills it in.
+  categoryBreakdown Json?
+
+  // How many of this upload's new leads were flagged into each derived
+  // tab by the analysis pass that follows ingestion. Null until that pass
+  // runs (ingestion alone only creates base-category rows).
+  targetLeadsCount      Int?
+  alternativeNumbersCount Int?
+  reEngagementCount     Int?
+  leadNurturingCount    Int?
+
+  analyzedAt DateTime?
+
   leads Lead[]
 }
 

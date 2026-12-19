@@ -150,9 +150,14 @@ export async function ingestUpload(buffer: Buffer, fileName: string): Promise<In
     }
   }
 
+  const categoryBreakdown: Record<string, number> = {};
+  for (const lead of toInsert) {
+    categoryBreakdown[lead.category] = (categoryBreakdown[lead.category] ?? 0) + 1;
+  }
+
   await prisma.uploadSnapshot.update({
     where: { id: snapshot.id },
-    data: { newLeadCount },
+    data: { newLeadCount, categoryBreakdown },
   });
 
   return { rawRowCount, newLeadCount, skippedExisting, skippedUnmappedStatus, autoResearched };

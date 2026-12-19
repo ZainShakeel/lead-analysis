@@ -16,6 +16,7 @@ import {
   IconCheckCircle,
   IconActivity,
   IconSprout,
+  IconClipboardList,
 } from "@/components/icons";
 
 const BASE_TABS = [
@@ -34,6 +35,7 @@ const DERIVED_TABS = [
   { href: "/leads/lead-nurturing", label: "Lead Nurturing", icon: IconSprout },
   { href: "/leads/re-engagement", label: "Re-Engagement", icon: IconRefresh },
   { href: "/leads/last-activity-check", label: "Last Activity Check", icon: IconActivity },
+  { href: "/leads/daily-run-log", label: "Daily Run Log", icon: IconClipboardList },
 ];
 
 function NavLink({
