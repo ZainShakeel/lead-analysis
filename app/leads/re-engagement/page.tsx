@@ -54,7 +54,7 @@ export default async function ReEngagementPage({
     <div className="max-w-6xl mx-auto py-8 px-6 md:px-10">
       <PageHeader
         title="Re-Engagement Opportunities"
-        subtitle={`Unapproved / Sent to QA / QA On Hold leads (analyzed after the Day+2 wait) that look re-approachable against a different vendor. ${totalCount} lead(s).`}
+        subtitle={`Unapproved / Sent to QA / QA On Hold leads that passed the D+2 Checker (confirmed not already converted by CF) and look re-approachable against a different vendor. ${totalCount} lead(s).`}
       />
 
       <div className="flex items-center justify-between flex-wrap gap-3 mb-4">

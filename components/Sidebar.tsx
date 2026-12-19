@@ -33,6 +33,7 @@ const DERIVED_TABS = [
   { href: "/leads/target-leads", label: "Target Leads", icon: IconTarget },
   { href: "/leads/alternative-numbers", label: "Alternative Numbers", icon: IconPhoneCall },
   { href: "/leads/lead-nurturing", label: "Lead Nurturing", icon: IconSprout },
+  { href: "/leads/d2-checker", label: "D+2 Checker", icon: IconActivity },
   { href: "/leads/re-engagement", label: "Re-Engagement", icon: IconRefresh },
   { href: "/leads/last-activity-check", label: "Last Activity Check", icon: IconActivity },
   { href: "/leads/daily-run-log", label: "Daily Run Log", icon: IconClipboardList },

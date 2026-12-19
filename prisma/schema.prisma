@@ -105,6 +105,16 @@ model Lead {
   // Day+2 wait rule on Unapproved / SentToQA / QAOnHold before analysis.
   statusChangeDate DateTime?
 
+  // Set when the D+2 Checker's "Check Status" button is clicked (lead is
+  // past its Day+2 wait) — marks it as requested, shown as "Checking…" in
+  // the UI. A human operator picks up requested leads in the Claude Code
+  // session for a live HubSpot lifecyclestage lookup (this deployed app
+  // has no live HubSpot API access), then either moves the lead to
+  // "ConvertedByCF" (CF team already converted it — excluded) or clears
+  // this field and runs vendor-reengagement analysis for leads that are
+  // still genuinely eligible, moving qualifying ones to "ReEngagement".
+  d2CheckRequestedAt DateTime?
+
   firstSeenDate DateTime @default(now())
 
   uploadSnapshotId String?
@@ -167,6 +177,10 @@ model AnalysisJob {
   alternativeNumbersCount Int?
   reEngagementCount      Int?
   leadNurturingCount     Int?
+  // For Unapproved/SentToQA/QAOnHold categories only: how many of
+  // leadCount were found, at the D+2 live HubSpot check, to already be
+  // Opportunity/Recon (CF team converted them first) — excluded before
+  // vendor-reengagement analysis runs on the rest.
   convertedByCFCount     Int?
   remainingValidCount    Int?
 
