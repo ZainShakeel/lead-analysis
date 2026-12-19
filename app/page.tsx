@@ -46,9 +46,9 @@ export default async function DashboardPage({
       select: { vendorCategory: true },
     }),
     prisma.lead.count(),
-    prisma.analysisResult.count(),
-    prisma.alternateNumber.count(),
-    prisma.vendorReengagement.count(),
+    prisma.lead.count({ where: { stage: "TargetLeads" } }),
+    prisma.lead.count({ where: { stage: "AlternativeNumbers" } }),
+    prisma.lead.count({ where: { stage: "ReEngagement" } }),
     prisma.conversion.count(),
     prisma.uploadSnapshot.findFirst({ orderBy: { uploadDate: "desc" } }),
     prisma.lead.findMany({
