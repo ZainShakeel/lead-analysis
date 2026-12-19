@@ -58,17 +58,19 @@ function hasNumberIssue(lead: Pick<Lead, "category" | "sdrSubStatus">): boolean 
  * For a newly-ingested lead whose category/sub-status indicates a
  * contact-info problem (Unresponsive, or NI/NQL with a Wrong
  * Number/Unreachable/Missing Information/etc. sub-status), tries Apollo
- * then GetLeads for an alternate number. A found, callable number moves
- * the lead to Alternative Numbers; a DNC-flagged or not-found result
- * moves it to Lead Nurturing instead (per spec — not callable, so it
- * doesn't stay in active outreach). Silently does nothing if neither API
- * key is configured yet (findAlternateNumber returns null in that case)
- * — this never blocks the upload itself, and the lead is simply left in
- * its base category tab for a later manual research pass.
+ * then GetLeads for an alternate number. Runs even when a phone IS on
+ * file — these sub-statuses mean the on-file number itself failed (wrong,
+ * disconnected, no answer), not that the field is empty, so the existing
+ * number can't be used to decide eligibility. A found, callable number
+ * moves the lead to Alternative Numbers; a DNC-flagged or not-found
+ * result moves it to Lead Nurturing instead (per spec — not callable, so
+ * it doesn't stay in active outreach). Silently does nothing if neither
+ * API key is configured yet (findAlternateNumber returns null in that
+ * case) — this never blocks the upload itself, and the lead is simply
+ * left in its base category tab for a later manual research pass.
  */
 async function autoResearchIfEligible(lead: Lead): Promise<"found" | "nurturing" | "skipped"> {
   if (!hasNumberIssue(lead)) return "skipped";
-  if (lead.phone && lead.phone.trim() !== "") return "skipped";
 
   const result = await findAlternateNumber(lead).catch(() => null);
   if (!result) return "skipped";
