@@ -3,8 +3,14 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  // Pooled connection for query runtime — serverless functions each open
+  // their own connection, and the direct (unpooled) URL's low connection
+  // limit gets exhausted almost immediately under concurrent requests.
+  url       = env("DATABASE_URL_POOLED")
+  // Direct connection for migrations (pgbouncer-style poolers don't support
+  // the prepared statements / schema-altering commands migrations need).
+  directUrl = env("DATABASE_URL")
 }
 
 model User {
