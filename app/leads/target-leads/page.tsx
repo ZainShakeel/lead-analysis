@@ -39,8 +39,19 @@ export default async function TargetLeadsPage({
     leadWhere.category = leadCategory;
   }
 
+  // "Pushed" means the Push button was clicked (pushRequestedAt set) even
+  // before the Chrome-extension operator has actually written the note to
+  // HubSpot and flipped notePushed — matches the "Pushed" badge shown in
+  // PushStatus.tsx, so clicking Push immediately moves a row into this filter.
+  const pushedClause: Prisma.AnalysisResultWhereInput =
+    pushedFilter === "yes"
+      ? { OR: [{ notePushed: true }, { pushRequestedAt: { not: null } }] }
+      : pushedFilter === "no"
+        ? { notePushed: false, pushRequestedAt: null }
+        : {};
+
   const where: Prisma.AnalysisResultWhereInput = {
-    ...(pushedFilter === "all" ? {} : { notePushed: pushedFilter === "yes" }),
+    ...pushedClause,
     ...(team || category || leadCategory ? { lead: leadWhere } : {}),
   };
 

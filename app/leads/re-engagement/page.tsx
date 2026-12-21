@@ -29,8 +29,19 @@ export default async function ReEngagementPage({
     leadWhere.vendorCategory = { contains: category, mode: "insensitive" };
   }
 
+  // "Pushed" means the Push button was clicked (pushRequestedAt set) even
+  // before the Chrome-extension operator has actually written the note to
+  // HubSpot and flipped notePushed — matches the "Pushed" badge shown in
+  // PushStatus.tsx, so clicking Push immediately moves a row into this filter.
+  const pushedClause: Prisma.VendorReengagementWhereInput =
+    pushedFilter === "yes"
+      ? { OR: [{ notePushed: true }, { pushRequestedAt: { not: null } }] }
+      : pushedFilter === "no"
+        ? { notePushed: false, pushRequestedAt: null }
+        : {};
+
   const where: Prisma.VendorReengagementWhereInput = {
-    ...(pushedFilter === "all" ? {} : { notePushed: pushedFilter === "yes" }),
+    ...pushedClause,
     ...(team || category ? { lead: leadWhere } : {}),
   };
 
@@ -72,13 +83,15 @@ export default async function ReEngagementPage({
       />
 
       <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
-        <PushedFilter current={pushedFilter} searchParams={{ page, pushed }} />
+        <PushedFilter current={pushedFilter} searchParams={{ page, pushed, team, category }} />
         <ExportButton href={`/api/vendor-reengagement/export${pushedFilter !== "all" ? `?pushed=${pushedFilter}` : ""}`} />
       </div>
 
+      <DerivedTabFilters categoryOptions={categoryOptions} />
+
       {totalCount === 0 ? (
         <div className="rounded-xl border border-[#E6E6E6] bg-white py-16 text-center text-sm text-gray-500">
-          {pushedFilter === "all"
+          {pushedFilter === "all" && !team && !category
             ? "No re-engagement opportunities yet."
             : "No leads match this filter."}
         </div>
@@ -88,7 +101,7 @@ export default async function ReEngagementPage({
           <Pagination
             currentPage={currentPage}
             totalCount={totalCount}
-            searchParams={{ page, pushed }}
+            searchParams={{ page, pushed, team, category }}
           />
         </>
       )}

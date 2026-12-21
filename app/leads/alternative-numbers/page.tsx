@@ -33,8 +33,19 @@ export default async function AlternativeNumbersPage({
     leadWhere.vendorCategory = { contains: category, mode: "insensitive" };
   }
 
+  // "Pushed" means the Push button was clicked (pushRequestedAt set) even
+  // before the Chrome-extension operator has actually written the note to
+  // HubSpot and flipped notePushed — matches the "Pushed" badge shown in
+  // PushStatus.tsx, so clicking Push immediately moves a row into this filter.
+  const pushedClause: Prisma.AlternateNumberWhereInput =
+    pushedFilter === "yes"
+      ? { OR: [{ notePushed: true }, { pushRequestedAt: { not: null } }] }
+      : pushedFilter === "no"
+        ? { notePushed: false, pushRequestedAt: null }
+        : {};
+
   const where: Prisma.AlternateNumberWhereInput = {
-    ...(pushedFilter === "all" ? {} : { notePushed: pushedFilter === "yes" }),
+    ...pushedClause,
     lead: leadWhere,
   };
 
