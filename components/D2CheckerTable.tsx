@@ -24,11 +24,18 @@ export interface D2CheckerRow {
 // HubSpot live, so this choice always comes from a human.
 type CategoryChecker = "same" | "converted" | null;
 
+const DAY2_MS = 2 * 24 * 60 * 60 * 1000;
+
+// Same rule as the page-level "1 Day Remaining"/"D+2 Completed" filter
+// pills use — date math off statusChangeDate, not a manual click. Keeping
+// both places on the same rule means a lead that the filter calls "D+2
+// Completed" also shows as ready to act on right here in the table.
+function isWaitOver(statusChangeDate: string | null) {
+  if (!statusChangeDate) return true;
+  return Date.now() - new Date(statusChangeDate).getTime() >= DAY2_MS;
+}
+
 export function D2CheckerTable({ rows: initialRows }: { rows: D2CheckerRow[] }) {
-  // Day+2 wait is marked done by the operator clicking a button, not by a
-  // date calculation — a lead only shows the Lead Category Checker once
-  // its own "D+2 Completed" has been clicked.
-  const [waitOverIds, setWaitOverIds] = useState<Set<string>>(new Set());
   const [checkerChoice, setCheckerChoice] = useState<Record<string, CategoryChecker>>({});
   const [resolving, setResolving] = useState<string | null>(null);
   const [resolvedIds, setResolvedIds] = useState<Set<string>>(new Set());
@@ -61,9 +68,9 @@ export function D2CheckerTable({ rows: initialRows }: { rows: D2CheckerRow[] }) 
     <div className="rounded-xl border border-[#E4E4E4] bg-white overflow-hidden">
       <div className="px-4 py-3 border-b border-[#E4E4E4]">
         <p className="text-sm text-gray-500">
-          After the Day+2 wait is over, click &quot;D+2 Completed&quot; once you&apos;ve actually checked — this does
-          not happen on its own. Then open the lead in HubSpot, and either confirm it&apos;s still in its original
-          category (Transfer to Re-Engagement) or that it&apos;s already Opportunity/Recon (CF Conversion).
+          Once the Day+2 wait is over, open the lead in HubSpot and confirm its current status — then either confirm
+          it&apos;s still in its original category (Transfer to Re-Engagement, or Mark Resolved if there&apos;s no
+          re-approach signal) or that it&apos;s already Opportunity/Recon (CF Conversion).
         </p>
       </div>
       <div className="overflow-x-auto">
@@ -83,7 +90,7 @@ export function D2CheckerTable({ rows: initialRows }: { rows: D2CheckerRow[] }) 
           <tbody>
             {initialRows.map((row) => {
               const isResolved = resolvedIds.has(row.id);
-              const waitOver = waitOverIds.has(row.id);
+              const waitOver = isWaitOver(row.statusChangeDate);
               const choice = checkerChoice[row.id] ?? null;
 
               return (
@@ -122,12 +129,7 @@ export function D2CheckerTable({ rows: initialRows }: { rows: D2CheckerRow[] }) 
                     ) : waitOver ? (
                       <span className="font-medium text-[#3C6B10]">D+2 Completed</span>
                     ) : (
-                      <button
-                        onClick={() => setWaitOverIds((prev) => new Set(prev).add(row.id))}
-                        className="rounded-md border border-[#D8D8D8] text-[#072929] text-xs font-medium px-3 py-1.5 hover:bg-[#F7F9F5] transition"
-                      >
-                        Mark D+2 Completed
-                      </button>
+                      <span className="text-gray-400">1 Day Remaining</span>
                     )}
                   </td>
                   <td className="px-4 py-3">
