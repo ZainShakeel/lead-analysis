@@ -56,7 +56,7 @@ export default async function TargetLeadsPage({
   const where: Prisma.AnalysisResultWhereInput = {
     verdict: "Invalid",
     ...pushedClause,
-    ...(team || category || leadCategory ? { lead: leadWhere } : {}),
+    ...(team || category || leadCategory || q ? { lead: leadWhere } : {}),
   };
 
   const [totalCount, results, categoryOptions] = await Promise.all([
@@ -96,10 +96,10 @@ export default async function TargetLeadsPage({
 
       <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
         <div className="flex items-center flex-wrap gap-3">
-          <PushedFilter current={pushedFilter} searchParams={{ page, pushed, team, category, leadCategory }} />
+          <PushedFilter current={pushedFilter} searchParams={{ page, pushed, team, category, leadCategory, q }} />
           <LeadCategoryFilter
             current={leadCategory}
-            searchParams={{ page, pushed, team, category, leadCategory }}
+            searchParams={{ page, pushed, team, category, leadCategory, q }}
           />
           <DerivedTabFilters categoryOptions={categoryOptions} />
           <SearchBar />
@@ -110,13 +110,14 @@ export default async function TargetLeadsPage({
             ...(team ? { team } : {}),
             ...(category ? { category } : {}),
             ...(leadCategory ? { leadCategory } : {}),
+            ...(q ? { q } : {}),
           }).toString()}`}
         />
       </div>
 
       {totalCount === 0 ? (
         <div className="rounded-xl border border-[#E6E6E6] bg-white py-16 text-center text-sm text-gray-500">
-          {pushedFilter === "all" && !team && !category && !leadCategory
+          {pushedFilter === "all" && !team && !category && !leadCategory && !q
             ? "No re-approach candidates yet."
             : "No leads match this filter."}
         </div>
@@ -126,7 +127,7 @@ export default async function TargetLeadsPage({
           <Pagination
             currentPage={currentPage}
             totalCount={totalCount}
-            searchParams={{ page, pushed, team, category, leadCategory }}
+            searchParams={{ page, pushed, team, category, leadCategory, q }}
           />
         </>
       )}

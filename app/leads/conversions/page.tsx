@@ -4,6 +4,8 @@ import { IconExternalLink } from "@/components/icons";
 import { Pagination, PAGE_SIZE } from "@/components/Pagination";
 import { ExpandableNote } from "@/components/ExpandableNote";
 import { ConversionsFilter } from "@/components/ConversionsFilter";
+import { SearchBar } from "@/components/SearchBar";
+import { buildLeadSearchWhere } from "@/lib/leadQuery";
 import type { Prisma } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
@@ -11,9 +13,9 @@ export const dynamic = "force-dynamic";
 export default async function ConversionsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string; vendor?: string; from?: string; to?: string }>;
+  searchParams: Promise<{ page?: string; vendor?: string; from?: string; to?: string; q?: string }>;
 }) {
-  const { page, vendor, from, to } = await searchParams;
+  const { page, vendor, from, to, q } = await searchParams;
   const currentPage = Math.max(1, parseInt(page ?? "1", 10) || 1);
 
   const where: Prisma.ConversionWhereInput = {};
@@ -24,6 +26,8 @@ export default async function ConversionsPage({
       ...(to ? { lte: new Date(`${to}T23:59:59.999Z`) } : {}),
     };
   }
+  const leadSearch = buildLeadSearchWhere(q);
+  if (leadSearch.OR) where.lead = { ...(where.lead as Prisma.LeadWhereInput), ...leadSearch };
 
   const [totalCount, conversions, vendorRows] = await Promise.all([
     prisma.conversion.count({ where }),
@@ -52,11 +56,14 @@ export default async function ConversionsPage({
         subtitle={`Leads that converted in HubSpot — flagged by this system's analysis or direct. ${totalCount} lead(s).`}
       />
 
-      <ConversionsFilter vendorOptions={vendorOptions} />
+      <div className="flex items-center flex-wrap gap-3 mb-4">
+        <ConversionsFilter vendorOptions={vendorOptions} />
+        <SearchBar />
+      </div>
 
       {totalCount === 0 ? (
         <div className="rounded-xl border border-[#E6E6E6] bg-white py-16 text-center text-sm text-gray-500">
-          {vendor || from || to ? "No conversions match this filter." : "No conversions recorded yet."}
+          {vendor || from || to || q ? "No conversions match this filter." : "No conversions recorded yet."}
         </div>
       ) : (
         <>
@@ -101,7 +108,7 @@ export default async function ConversionsPage({
               </tbody>
             </table>
           </div>
-          <Pagination currentPage={currentPage} totalCount={totalCount} searchParams={{ page, vendor, from, to }} />
+          <Pagination currentPage={currentPage} totalCount={totalCount} searchParams={{ page, vendor, from, to, q }} />
         </>
       )}
     </div>

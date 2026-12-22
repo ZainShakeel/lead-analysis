@@ -4,6 +4,8 @@ import { LastActivityCheckTable, type LastActivityRow } from "@/components/LastA
 import { SOURCE_LABEL_TO_DB_VALUE, type SourceOption } from "@/lib/sourceLabels";
 import { getVendorCategoryOptions } from "@/lib/vendorCategoryOptions";
 import { DerivedTabFilters } from "@/components/DerivedTabFilters";
+import { SearchBar } from "@/components/SearchBar";
+import { buildLeadSearchWhere } from "@/lib/leadQuery";
 import type { Prisma } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
@@ -19,9 +21,9 @@ const TAB_LABELS: Record<SourceTab, string> = {
 export default async function LastActivityCheckPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; status?: string; team?: string; category?: string }>;
+  searchParams: Promise<{ tab?: string; status?: string; team?: string; category?: string; q?: string }>;
 }) {
-  const { tab, status, team, category } = await searchParams;
+  const { tab, status, team, category, q } = await searchParams;
   const activeTab: SourceTab =
     tab === "alternative-numbers" || tab === "re-engagement" ? tab : "target-leads";
   const statusFilter: "all" | "checked" | "unchecked" | "done" | "no-activity" =
@@ -29,7 +31,7 @@ export default async function LastActivityCheckPage({
       ? status
       : "all";
 
-  const leadWhere: Prisma.LeadWhereInput = {};
+  const leadWhere: Prisma.LeadWhereInput = { ...buildLeadSearchWhere(q) };
   if (team) {
     leadWhere.recentLeadSource = SOURCE_LABEL_TO_DB_VALUE[team as SourceOption] ?? team;
   }
@@ -62,7 +64,7 @@ export default async function LastActivityCheckPage({
     const where: Prisma.AnalysisResultWhereInput = {
       ...pushedOnly,
       ...statusWhere,
-      ...(team || category ? { lead: leadWhere } : {}),
+      ...(team || category || q ? { lead: leadWhere } : {}),
     };
     const [results, pending] = await Promise.all([
       prisma.analysisResult.findMany({
@@ -72,7 +74,7 @@ export default async function LastActivityCheckPage({
         take: 500,
       }),
       prisma.analysisResult.count({
-        where: { ...pushedOnly, activityCheckedAt: null, ...(team || category ? { lead: leadWhere } : {}) },
+        where: { ...pushedOnly, activityCheckedAt: null, ...(team || category || q ? { lead: leadWhere } : {}) },
       }),
     ]);
     totalCount = results.length;
@@ -90,7 +92,7 @@ export default async function LastActivityCheckPage({
     const where: Prisma.AlternateNumberWhereInput = {
       ...pushedOnly,
       ...statusWhere,
-      ...(team || category ? { lead: leadWhere } : {}),
+      ...(team || category || q ? { lead: leadWhere } : {}),
     };
     const [results, pending] = await Promise.all([
       prisma.alternateNumber.findMany({
@@ -100,7 +102,7 @@ export default async function LastActivityCheckPage({
         take: 500,
       }),
       prisma.alternateNumber.count({
-        where: { ...pushedOnly, activityCheckedAt: null, ...(team || category ? { lead: leadWhere } : {}) },
+        where: { ...pushedOnly, activityCheckedAt: null, ...(team || category || q ? { lead: leadWhere } : {}) },
       }),
     ]);
     totalCount = results.length;
@@ -115,7 +117,11 @@ export default async function LastActivityCheckPage({
       hasActivitySincePush: r.hasActivitySincePush,
     }));
   } else {
-    const where: Prisma.VendorReengagementWhereInput = { ...pushedOnly, ...statusWhere };
+    const where: Prisma.VendorReengagementWhereInput = {
+      ...pushedOnly,
+      ...statusWhere,
+      ...(team || category || q ? { lead: leadWhere } : {}),
+    };
     const [results, pending] = await Promise.all([
       prisma.vendorReengagement.findMany({
         where,
@@ -123,7 +129,9 @@ export default async function LastActivityCheckPage({
         orderBy: { pushRequestedAt: "desc" },
         take: 500,
       }),
-      prisma.vendorReengagement.count({ where: { ...pushedOnly, activityCheckedAt: null } }),
+      prisma.vendorReengagement.count({
+        where: { ...pushedOnly, activityCheckedAt: null, ...(team || category || q ? { lead: leadWhere } : {}) },
+      }),
     ]);
     totalCount = results.length;
     pendingCount = pending;
@@ -139,7 +147,7 @@ export default async function LastActivityCheckPage({
   }
 
   const tabHref = (t: SourceTab) =>
-    `/leads/last-activity-check?${new URLSearchParams({ tab: t }).toString()}`;
+    `/leads/last-activity-check?${new URLSearchParams({ tab: t, ...(q ? { q } : {}) }).toString()}`;
 
   return (
     <div className="max-w-6xl mx-auto py-8 px-6 md:px-10">
@@ -166,8 +174,9 @@ export default async function LastActivityCheckPage({
 
       <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
         <div className="flex items-center flex-wrap gap-3">
-          <StatusFilter current={statusFilter} tab={activeTab} team={team} category={category} />
+          <StatusFilter current={statusFilter} tab={activeTab} team={team} category={category} q={q} />
           <DerivedTabFilters categoryOptions={categoryOptions} />
+          <SearchBar />
         </div>
         <div className="rounded-lg border border-[#B1FA63] bg-[#F6FDEC] px-3 py-1.5 text-xs font-medium text-[#072929]">
           {pendingCount} pending check{pendingCount === 1 ? "" : "s"} on this tab
@@ -190,11 +199,13 @@ function StatusFilter({
   tab,
   team,
   category,
+  q,
 }: {
   current: string;
   tab: SourceTab;
   team?: string;
   category?: string;
+  q?: string;
 }) {
   const options: { value: string; label: string }[] = [
     { value: "all", label: "All" },
@@ -211,6 +222,7 @@ function StatusFilter({
           ...(o.value !== "all" ? { status: o.value } : {}),
           ...(team ? { team } : {}),
           ...(category ? { category } : {}),
+          ...(q ? { q } : {}),
         });
         return (
           <a

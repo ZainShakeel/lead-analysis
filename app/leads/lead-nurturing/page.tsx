@@ -4,8 +4,10 @@ import { LeadNurturingTable, type LeadNurturingRow } from "@/components/LeadNurt
 import { Pagination, PAGE_SIZE } from "@/components/Pagination";
 import { DerivedTabFilters } from "@/components/DerivedTabFilters";
 import { ExportButton } from "@/components/ExportButton";
+import { SearchBar } from "@/components/SearchBar";
 import { SOURCE_LABEL_TO_DB_VALUE, type SourceOption } from "@/lib/sourceLabels";
 import { getVendorCategoryOptions } from "@/lib/vendorCategoryOptions";
+import { buildLeadSearchWhere } from "@/lib/leadQuery";
 import type { Prisma } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
@@ -13,9 +15,9 @@ export const dynamic = "force-dynamic";
 export default async function LeadNurturingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string; team?: string; category?: string; reason?: string }>;
+  searchParams: Promise<{ page?: string; team?: string; category?: string; reason?: string; q?: string }>;
 }) {
-  const { page, team, category, reason } = await searchParams;
+  const { page, team, category, reason, q } = await searchParams;
   const currentPage = Math.max(1, parseInt(page ?? "1", 10) || 1);
 
   // SMS leads (placeholder "+1XXXXXXXXXX@sms.com" email, no real email on
@@ -24,6 +26,7 @@ export default async function LeadNurturingPage({
   const where: Prisma.LeadWhereInput = {
     stage: "LeadNurturing",
     NOT: { email: { endsWith: "@sms.com" } },
+    ...buildLeadSearchWhere(q),
   };
   if (team) {
     where.recentLeadSource = SOURCE_LABEL_TO_DB_VALUE[team as SourceOption] ?? team;
@@ -70,6 +73,7 @@ export default async function LeadNurturingPage({
   if (team) exportQuery.set("team", team);
   if (category) exportQuery.set("category", category);
   if (reason) exportQuery.set("reason", reason);
+  if (q) exportQuery.set("q", q);
   const exportQs = exportQuery.toString();
 
   return (
@@ -80,19 +84,22 @@ export default async function LeadNurturingPage({
       />
 
       <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
-        <DerivedTabFilters
-          categoryOptions={categoryOptions}
-          reasonOptions={[
-            ["nfa", "NFA"],
-            ["dnc", "DNC"],
-          ]}
-        />
+        <div className="flex items-center flex-wrap gap-3">
+          <DerivedTabFilters
+            categoryOptions={categoryOptions}
+            reasonOptions={[
+              ["nfa", "NFA"],
+              ["dnc", "DNC"],
+            ]}
+          />
+          <SearchBar />
+        </div>
         <ExportButton href={`/api/lead-nurturing/export${exportQs ? `?${exportQs}` : ""}`} />
       </div>
 
       {totalCount === 0 ? (
         <div className="rounded-xl border border-[#E6E6E6] bg-white py-16 text-center text-sm text-gray-500">
-          {!team && !category ? "No leads in nurturing yet." : "No leads match this filter."}
+          {!team && !category && !q ? "No leads in nurturing yet." : "No leads match this filter."}
         </div>
       ) : (
         <>
@@ -100,7 +107,7 @@ export default async function LeadNurturingPage({
           <Pagination
             currentPage={currentPage}
             totalCount={totalCount}
-            searchParams={{ page, team, category, reason }}
+            searchParams={{ page, team, category, reason, q }}
           />
         </>
       )}

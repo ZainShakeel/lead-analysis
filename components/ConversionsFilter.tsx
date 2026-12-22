@@ -23,7 +23,7 @@ export function ConversionsFilter({ vendorOptions }: { vendorOptions: string[] }
   const activeVendor = searchParams.get("vendor") ?? "";
 
   return (
-    <div className="flex flex-wrap items-center gap-3 mb-4">
+    <div className="flex flex-wrap items-center gap-3">
       <select className={fieldClass} value={activeVendor} onChange={(e) => setParam("vendor", e.target.value)}>
         <option value="">All Vendors</option>
         {vendorOptions.map((v) => (

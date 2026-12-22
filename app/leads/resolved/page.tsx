@@ -3,6 +3,9 @@ import { PageHeader } from "@/components/PageHeader";
 import { Pagination, PAGE_SIZE } from "@/components/Pagination";
 import { CATEGORY_LABELS } from "@/lib/categoryMap";
 import { IconExternalLink } from "@/components/icons";
+import { SearchBar } from "@/components/SearchBar";
+import { buildLeadSearchWhere } from "@/lib/leadQuery";
+import type { Prisma } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
 
@@ -13,12 +16,12 @@ export const dynamic = "force-dynamic";
 export default async function ResolvedPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string }>;
+  searchParams: Promise<{ page?: string; q?: string }>;
 }) {
-  const { page } = await searchParams;
+  const { page, q } = await searchParams;
   const currentPage = Math.max(1, parseInt(page ?? "1", 10) || 1);
 
-  const where = { stage: "Resolved" as const };
+  const where: Prisma.LeadWhereInput = { stage: "Resolved", ...buildLeadSearchWhere(q) };
 
   const [totalCount, leads] = await Promise.all([
     prisma.lead.count({ where }),
@@ -36,6 +39,9 @@ export default async function ResolvedPage({
         title="Resolved — No Re-approach Signal"
         subtitle={`Leads confirmed via the D+2 Checker to still be in their original category, but with no genuine re-approach signal from Day-0 analysis — closed out instead of sent to Re-Engagement. ${totalCount} lead(s).`}
       />
+      <div className="mb-4">
+        <SearchBar />
+      </div>
       <div className="rounded-xl border border-[#E4E4E4] bg-white overflow-hidden">
         {leads.length === 0 ? (
           <div className="py-16 text-center text-sm text-gray-500">No leads here yet.</div>
@@ -85,7 +91,7 @@ export default async function ResolvedPage({
           </div>
         )}
       </div>
-      <Pagination currentPage={currentPage} totalCount={totalCount} searchParams={{ page }} />
+      <Pagination currentPage={currentPage} totalCount={totalCount} searchParams={{ page, q }} />
     </div>
   );
 }

@@ -3,6 +3,9 @@ import { PageHeader } from "@/components/PageHeader";
 import { Pagination, PAGE_SIZE } from "@/components/Pagination";
 import { CATEGORY_LABELS } from "@/lib/categoryMap";
 import { IconExternalLink } from "@/components/icons";
+import { SearchBar } from "@/components/SearchBar";
+import { buildLeadSearchWhere } from "@/lib/leadQuery";
+import type { Prisma } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
 
@@ -13,12 +16,12 @@ export const dynamic = "force-dynamic";
 export default async function CFConversionsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string }>;
+  searchParams: Promise<{ page?: string; q?: string }>;
 }) {
-  const { page } = await searchParams;
+  const { page, q } = await searchParams;
   const currentPage = Math.max(1, parseInt(page ?? "1", 10) || 1);
 
-  const where = { stage: "ConvertedByCF" as const };
+  const where: Prisma.LeadWhereInput = { stage: "ConvertedByCF", ...buildLeadSearchWhere(q) };
 
   const [totalCount, leads] = await Promise.all([
     prisma.lead.count({ where }),
@@ -36,6 +39,9 @@ export default async function CFConversionsPage({
         title="CF Conversions"
         subtitle={`Leads confirmed via the D+2 Checker to have already been converted to Opportunity/Recon by the CF team on their own. ${totalCount} lead(s).`}
       />
+      <div className="mb-4">
+        <SearchBar />
+      </div>
       <div className="rounded-xl border border-[#E4E4E4] bg-white overflow-hidden">
         {leads.length === 0 ? (
           <div className="py-16 text-center text-sm text-gray-500">No leads here yet.</div>
@@ -85,7 +91,7 @@ export default async function CFConversionsPage({
           </div>
         )}
       </div>
-      <Pagination currentPage={currentPage} totalCount={totalCount} searchParams={{ page }} />
+      <Pagination currentPage={currentPage} totalCount={totalCount} searchParams={{ page, q }} />
     </div>
   );
 }

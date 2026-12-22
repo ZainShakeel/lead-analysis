@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import * as XLSX from "xlsx";
 import type { Prisma } from "@prisma/client";
 import { SOURCE_LABEL_TO_DB_VALUE, type SourceOption } from "@/lib/sourceLabels";
+import { buildLeadSearchWhere } from "@/lib/leadQuery";
 
 export const dynamic = "force-dynamic";
 
@@ -15,10 +16,11 @@ export async function GET(req: Request) {
   const team = searchParams.get("team");
   const category = searchParams.get("category");
   const leadCategory = searchParams.get("leadCategory");
+  const q = searchParams.get("q") ?? undefined;
   const pushedFilter: "all" | "yes" | "no" =
     pushed === "yes" || pushed === "no" ? pushed : "all";
 
-  const leadWhere: Prisma.LeadWhereInput = {};
+  const leadWhere: Prisma.LeadWhereInput = { ...buildLeadSearchWhere(q) };
   if (team) {
     leadWhere.recentLeadSource = SOURCE_LABEL_TO_DB_VALUE[team as SourceOption] ?? team;
   }
@@ -31,7 +33,7 @@ export async function GET(req: Request) {
 
   const where: Prisma.AnalysisResultWhereInput = {
     ...(pushedFilter === "all" ? {} : { notePushed: pushedFilter === "yes" }),
-    ...(team || category || leadCategory ? { lead: leadWhere } : {}),
+    ...(team || category || leadCategory || q ? { lead: leadWhere } : {}),
   };
 
   const results = await prisma.analysisResult.findMany({

@@ -3,6 +3,8 @@ import { PageHeader } from "@/components/PageHeader";
 import { D2CheckerTable, type D2CheckerRow } from "@/components/D2CheckerTable";
 import { Pagination, PAGE_SIZE } from "@/components/Pagination";
 import { D2CategoryFilter } from "@/components/D2CategoryFilter";
+import { SearchBar } from "@/components/SearchBar";
+import { buildLeadSearchWhere } from "@/lib/leadQuery";
 import type { Prisma, LeadCategory } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
@@ -18,9 +20,9 @@ const STATUS_VALUES: D2StatusFilter[] = ["unanalyzed", "waiting", "ready"];
 export default async function D2CheckerPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string; leadCategory?: string; status?: string }>;
+  searchParams: Promise<{ page?: string; leadCategory?: string; status?: string; q?: string }>;
 }) {
-  const { page, leadCategory, status } = await searchParams;
+  const { page, leadCategory, status, q } = await searchParams;
   const currentPage = Math.max(1, parseInt(page ?? "1", 10) || 1);
   const statusFilter: D2StatusFilter = STATUS_VALUES.includes(status as D2StatusFilter)
     ? (status as D2StatusFilter)
@@ -32,6 +34,7 @@ export default async function D2CheckerPage({
       leadCategory && D2_CATEGORIES.includes(leadCategory as LeadCategory)
         ? (leadCategory as LeadCategory)
         : { in: D2_CATEGORIES },
+    ...buildLeadSearchWhere(q),
   };
 
   if (statusFilter === "unanalyzed") {
@@ -91,14 +94,15 @@ export default async function D2CheckerPage({
         subtitle={`Unapproved / Sent to QA / QA On Hold leads get their vendor-fit analysis on Day 0, then wait 2 days. Once the wait is over, open the lead in HubSpot, confirm its current status, and use Transfer or CF Conversion below. ${totalCount} lead(s) matching.`}
       />
       <div className="flex flex-wrap items-center gap-3 mb-4">
-        <D2CategoryFilter current={leadCategory} searchParams={{ page, leadCategory, status }} categories={D2_CATEGORIES} />
-        <D2StatusFilterControl current={statusFilter} searchParams={{ page, leadCategory, status }} />
+        <D2CategoryFilter current={leadCategory} searchParams={{ page, leadCategory, status, q }} categories={D2_CATEGORIES} />
+        <D2StatusFilterControl current={statusFilter} searchParams={{ page, leadCategory, status, q }} />
+        <SearchBar />
       </div>
       <D2CheckerTable rows={rows} />
       <Pagination
         currentPage={currentPage}
         totalCount={totalCount}
-        searchParams={{ page, leadCategory, status }}
+        searchParams={{ page, leadCategory, status, q }}
       />
     </div>
   );
