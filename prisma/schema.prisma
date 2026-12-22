@@ -115,6 +115,9 @@ model Lead {
   preAnalysisVerdict      PreAnalysisVerdict?
   preAnalysisNote         String?  @db.Text
   preAnalysisSuggestedVendor String?
+  preAnalysisOriginalVendorReason String? @db.Text
+  preAnalysisEmployeeCount String?
+  preAnalysisPainPoints   String?  @db.Text
   preAnalysisCompletedAt  DateTime?
 
   // Set when the D+2 Checker's "Check Status" button is clicked (lead is

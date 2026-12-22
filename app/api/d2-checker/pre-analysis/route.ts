@@ -10,9 +10,18 @@ export const dynamic = "force-dynamic";
 // call transcripts + the vendor checklist, compared) ahead of the Day+2
 // wait, so the D+2 Checker's "Check Status" click can act on it directly
 // instead of needing a second "Analyze" step after the wait.
-// Body: { leadId, verdict: "ReApproach" | "NoSignal", note?, suggestedVendor? }
+//
+// For a ReApproach verdict, originalVendorReason/employeeCount/painPoints
+// should be filled from the same HubSpot read as the note itself — they
+// carry straight into the VendorReengagement row on transfer, so a thin
+// placeholder here (no real evidence) becomes a thin, unconvincing note
+// in Re-Engagement later. Only `note` is required; the others are
+// optional but should be filled whenever that evidence is available.
+// Body: { leadId, verdict: "ReApproach" | "NoSignal", note?, suggestedVendor?,
+//         originalVendorReason?, employeeCount?, painPoints? }
 export async function PATCH(req: NextRequest) {
-  const { leadId, verdict, note, suggestedVendor } = await req.json();
+  const { leadId, verdict, note, suggestedVendor, originalVendorReason, employeeCount, painPoints } =
+    await req.json();
 
   if (!leadId || (verdict !== "ReApproach" && verdict !== "NoSignal")) {
     return NextResponse.json(
@@ -30,6 +39,9 @@ export async function PATCH(req: NextRequest) {
       preAnalysisVerdict: verdict,
       preAnalysisNote: note ?? null,
       preAnalysisSuggestedVendor: suggestedVendor ?? null,
+      preAnalysisOriginalVendorReason: originalVendorReason ?? null,
+      preAnalysisEmployeeCount: employeeCount ?? null,
+      preAnalysisPainPoints: painPoints ?? null,
       preAnalysisCompletedAt: new Date(),
     },
   });

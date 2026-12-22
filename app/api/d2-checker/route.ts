@@ -31,8 +31,11 @@ async function resolveLead(lead: Lead, convertedByCF: boolean) {
       prisma.vendorReengagement.create({
         data: {
           leadId: lead.id,
-          originalVendorReason: `${lead.category} — see pre-analysis note`,
+          originalVendorReason:
+            lead.preAnalysisOriginalVendorReason ?? `${lead.category} — see pre-analysis note`,
           suggestedVendor: lead.preAnalysisSuggestedVendor,
+          employeeCount: lead.preAnalysisEmployeeCount,
+          painPoints: lead.preAnalysisPainPoints,
           remark: lead.preAnalysisNote ?? "Re-approach — see pre-analysis note.",
           statusChangeDate: lead.statusChangeDate ?? lead.firstSeenDate,
         },
