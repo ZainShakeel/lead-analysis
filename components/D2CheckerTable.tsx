@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import { CATEGORY_LABELS } from "@/lib/categoryMap";
 import { IconExternalLink } from "@/components/icons";
 import type { LeadCategory } from "@prisma/client";
@@ -19,33 +19,19 @@ export interface D2CheckerRow {
   d2CheckCompletedAt: string | null;
 }
 
-const DAY2_MS = 2 * 24 * 60 * 60 * 1000;
-
-// null return means "unknown" — a legacy lead with no recorded
-// statusChangeDate. Treated as already-ready (0 days) since there's no
-// wait to enforce, but shown distinctly so it's clear the countdown
-// itself couldn't be computed.
-function daysRemaining(statusChangeDate: string | null): number | null {
-  if (!statusChangeDate) return null;
-  const elapsed = Date.now() - new Date(statusChangeDate).getTime();
-  const remainingMs = DAY2_MS - elapsed;
-  return Math.ceil(remainingMs / (24 * 60 * 60 * 1000));
-}
-
 // What the operator selects after opening the lead in HubSpot themselves
 // and reading its actual current status there — this app never checks
 // HubSpot live, so this choice always comes from a human.
 type CategoryChecker = "same" | "converted" | null;
 
 export function D2CheckerTable({ rows: initialRows }: { rows: D2CheckerRow[] }) {
+  // Day+2 wait is marked done by the operator clicking a button, not by a
+  // date calculation — a lead only shows the Lead Category Checker once
+  // its own "D+2 Completed" has been clicked.
+  const [waitOverIds, setWaitOverIds] = useState<Set<string>>(new Set());
   const [checkerChoice, setCheckerChoice] = useState<Record<string, CategoryChecker>>({});
   const [resolving, setResolving] = useState<string | null>(null);
   const [resolvedIds, setResolvedIds] = useState<Set<string>>(new Set());
-
-  const readyCount = useMemo(
-    () => initialRows.filter((r) => (daysRemaining(r.statusChangeDate) ?? 0) <= 0 && !resolvedIds.has(r.id)).length,
-    [initialRows, resolvedIds]
-  );
 
   async function resolve(leadId: string, convertedByCF: boolean) {
     setResolving(leadId);
@@ -73,14 +59,13 @@ export function D2CheckerTable({ rows: initialRows }: { rows: D2CheckerRow[] }) 
 
   return (
     <div className="rounded-xl border border-[#E4E4E4] bg-white overflow-hidden">
-      {readyCount > 0 && (
-        <div className="px-4 py-3 border-b border-[#E4E4E4]">
-          <p className="text-sm text-gray-500">
-            {readyCount} lead(s) have completed their Day+2 wait. Open each in HubSpot, pick what its status is now
-            under &quot;Lead Category Checker&quot;, then Transfer or mark it a CF Conversion.
-          </p>
-        </div>
-      )}
+      <div className="px-4 py-3 border-b border-[#E4E4E4]">
+        <p className="text-sm text-gray-500">
+          After the Day+2 wait is over, click &quot;D+2 Completed&quot; once you&apos;ve actually checked — this does
+          not happen on its own. Then open the lead in HubSpot, and either confirm it&apos;s still in its original
+          category (Transfer to Re-Engagement) or that it&apos;s already Opportunity/Recon (CF Conversion).
+        </p>
+      </div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
@@ -97,9 +82,8 @@ export function D2CheckerTable({ rows: initialRows }: { rows: D2CheckerRow[] }) 
           </thead>
           <tbody>
             {initialRows.map((row) => {
-              const remaining = daysRemaining(row.statusChangeDate);
-              const dayTwoReady = remaining === null || remaining <= 0;
               const isResolved = resolvedIds.has(row.id);
+              const waitOver = waitOverIds.has(row.id);
               const choice = checkerChoice[row.id] ?? null;
 
               return (
@@ -135,23 +119,19 @@ export function D2CheckerTable({ rows: initialRows }: { rows: D2CheckerRow[] }) 
                   <td className="px-4 py-3 whitespace-nowrap">
                     {isResolved ? (
                       <span className="font-medium text-[#3C6B10]">Resolved</span>
-                    ) : remaining === null ? (
-                      <span
-                        className="text-gray-400"
-                        title="Legacy lead with no recorded status-change date — can't compute a Day+2 countdown."
-                      >
-                        Unknown wait
-                      </span>
-                    ) : dayTwoReady ? (
-                      <span className="font-medium text-amber-700">D+2 Completed</span>
+                    ) : waitOver ? (
+                      <span className="font-medium text-[#3C6B10]">D+2 Completed</span>
                     ) : (
-                      <span className="text-amber-700">
-                        {remaining} Day{remaining === 1 ? "" : "s"} Remaining
-                      </span>
+                      <button
+                        onClick={() => setWaitOverIds((prev) => new Set(prev).add(row.id))}
+                        className="rounded-md border border-[#D8D8D8] text-[#072929] text-xs font-medium px-3 py-1.5 hover:bg-[#F7F9F5] transition"
+                      >
+                        Mark D+2 Completed
+                      </button>
                     )}
                   </td>
                   <td className="px-4 py-3">
-                    {!isResolved && dayTwoReady ? (
+                    {!isResolved && waitOver ? (
                       <select
                         value={choice ?? ""}
                         onChange={(e) =>
@@ -163,7 +143,7 @@ export function D2CheckerTable({ rows: initialRows }: { rows: D2CheckerRow[] }) 
                         className="rounded-md border border-[#D8D8D8] bg-white px-2 py-1.5 text-xs text-[#072929] focus:outline-none focus:ring-1 focus:ring-[#5F9132]"
                       >
                         <option value="">Select after checking HubSpot…</option>
-                        <option value="same">Still {CATEGORY_LABELS[row.category]}</option>
+                        <option value="same">{CATEGORY_LABELS[row.category]}</option>
                         <option value="converted">Converted (Opportunity/Recon)</option>
                       </select>
                     ) : (
@@ -181,7 +161,7 @@ export function D2CheckerTable({ rows: initialRows }: { rows: D2CheckerRow[] }) 
                     </a>
                   </td>
                   <td className="px-4 py-3 text-right whitespace-nowrap">
-                    {!isResolved && dayTwoReady && choice === "same" && (
+                    {!isResolved && waitOver && choice === "same" && (
                       <button
                         onClick={() => resolve(row.id, false)}
                         disabled={resolving === row.id}
@@ -190,7 +170,7 @@ export function D2CheckerTable({ rows: initialRows }: { rows: D2CheckerRow[] }) 
                         {resolving === row.id ? "Transferring…" : "Transfer to Re-Engagement"}
                       </button>
                     )}
-                    {!isResolved && dayTwoReady && choice === "converted" && (
+                    {!isResolved && waitOver && choice === "converted" && (
                       <button
                         onClick={() => resolve(row.id, true)}
                         disabled={resolving === row.id}

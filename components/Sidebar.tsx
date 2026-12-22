@@ -37,6 +37,7 @@ const DERIVED_TABS = [
   { href: "/leads/re-engagement", label: "Re-Engagement", icon: IconRefresh },
   { href: "/leads/last-activity-check", label: "Last Activity Check", icon: IconActivity },
   { href: "/leads/daily-run-log", label: "Daily Run Log", icon: IconClipboardList },
+  { href: "/leads/cf-conversions", label: "CF Conversions", icon: IconCheckCircle },
 ];
 
 function NavLink({
