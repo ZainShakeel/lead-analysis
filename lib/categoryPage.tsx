@@ -5,6 +5,7 @@ import { LeadFilters } from "@/components/LeadFilters";
 import { PageHeader } from "@/components/PageHeader";
 import { Pagination, PAGE_SIZE } from "@/components/Pagination";
 import { ExportButton } from "@/components/ExportButton";
+import { SearchBar } from "@/components/SearchBar";
 import { CATEGORY_SLUGS } from "@/lib/categoryMap";
 import type { LeadCategory } from "@prisma/client";
 
@@ -59,7 +60,7 @@ export async function renderCategoryPage(
   ).sort();
 
   const exportQuery = new URLSearchParams();
-  for (const key of ["source", "owner", "from", "to", "vendorCategory"] as const) {
+  for (const key of ["source", "owner", "from", "to", "vendorCategory", "q"] as const) {
     const value = searchParams[key];
     if (value) exportQuery.set(key, value);
   }
@@ -70,7 +71,10 @@ export async function renderCategoryPage(
     <div className="max-w-6xl mx-auto py-8 px-6 md:px-10">
       <PageHeader title={title} subtitle={`${totalCount} lead(s)`} />
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <LeadFilters categoryOptions={categoryOptions} />
+        <div className="flex flex-wrap items-center gap-3">
+          <SearchBar />
+          <LeadFilters categoryOptions={categoryOptions} />
+        </div>
         <ExportButton href={exportHref} />
       </div>
       <LeadTable leads={leads} analysisByLeadId={analysisByLeadId} />

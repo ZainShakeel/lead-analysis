@@ -6,8 +6,10 @@ import { PushedFilter } from "@/components/PushedFilter";
 import { LeadCategoryFilter } from "@/components/LeadCategoryFilter";
 import { DerivedTabFilters } from "@/components/DerivedTabFilters";
 import { ExportButton } from "@/components/ExportButton";
+import { SearchBar } from "@/components/SearchBar";
 import { SOURCE_LABEL_TO_DB_VALUE, type SourceOption } from "@/lib/sourceLabels";
 import { getVendorCategoryOptions } from "@/lib/vendorCategoryOptions";
+import { buildLeadSearchWhere } from "@/lib/leadQuery";
 import type { Prisma } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
@@ -21,14 +23,15 @@ export default async function TargetLeadsPage({
     team?: string;
     category?: string;
     leadCategory?: string;
+    q?: string;
   }>;
 }) {
-  const { page, pushed, team, category, leadCategory } = await searchParams;
+  const { page, pushed, team, category, leadCategory, q } = await searchParams;
   const currentPage = Math.max(1, parseInt(page ?? "1", 10) || 1);
   const pushedFilter: "all" | "yes" | "no" =
     pushed === "yes" || pushed === "no" ? pushed : "all";
 
-  const leadWhere: Prisma.LeadWhereInput = {};
+  const leadWhere: Prisma.LeadWhereInput = { ...buildLeadSearchWhere(q) };
   if (team) {
     leadWhere.recentLeadSource = SOURCE_LABEL_TO_DB_VALUE[team as SourceOption] ?? team;
   }
@@ -99,6 +102,7 @@ export default async function TargetLeadsPage({
             searchParams={{ page, pushed, team, category, leadCategory }}
           />
           <DerivedTabFilters categoryOptions={categoryOptions} />
+          <SearchBar />
         </div>
         <ExportButton
           href={`/api/target-leads/export?${new URLSearchParams({

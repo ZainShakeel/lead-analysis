@@ -161,13 +161,23 @@ export function D2CheckerTable({ rows: initialRows }: { rows: D2CheckerRow[] }) 
                     </a>
                   </td>
                   <td className="px-4 py-3 text-right whitespace-nowrap">
-                    {!isResolved && waitOver && choice === "same" && (
+                    {!isResolved && waitOver && choice === "same" && row.preAnalysisVerdict === "ReApproach" && (
                       <button
                         onClick={() => resolve(row.id, false)}
                         disabled={resolving === row.id}
                         className="rounded-md bg-[#072929] text-white text-xs font-medium px-3 py-1.5 hover:brightness-110 disabled:opacity-50 transition"
                       >
                         {resolving === row.id ? "Transferring…" : "Transfer to Re-Engagement"}
+                      </button>
+                    )}
+                    {!isResolved && waitOver && choice === "same" && row.preAnalysisVerdict !== "ReApproach" && (
+                      <button
+                        onClick={() => resolve(row.id, false)}
+                        disabled={resolving === row.id}
+                        title="No re-approach signal was found — this closes the lead out instead of sending it to Re-Engagement."
+                        className="rounded-md border border-[#D8D8D8] text-[#072929] text-xs font-medium px-3 py-1.5 hover:bg-[#F7F9F5] disabled:opacity-50 transition"
+                      >
+                        {resolving === row.id ? "Marking…" : "Mark Resolved — No Signal"}
                       </button>
                     )}
                     {!isResolved && waitOver && choice === "converted" && (

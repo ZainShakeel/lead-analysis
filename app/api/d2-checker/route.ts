@@ -10,11 +10,13 @@ const DAY2_MS = 2 * 24 * 60 * 60 * 1000;
 /**
  * Resolves a single Day+2-ready lead: CF-converted -> ConvertedByCF
  * (pre-analysis discarded, moot). Otherwise acts on preAnalysisVerdict —
- * "ReApproach" creates the VendorReengagement row and moves the lead to
- * ReEngagement; "NoSignal" (or never analyzed) just clears the
- * check-requested flag and leaves it in Base. Shared by the live
- * auto-check path (POST, when HubSpot is configured) and the manual
- * operator PATCH (when it isn't).
+ * only "ReApproach" creates the VendorReengagement row and moves the lead
+ * to ReEngagement, since that tab must only ever hold genuine re-approach
+ * candidates. "NoSignal" (or never analyzed) moves the lead to Resolved —
+ * checked, nothing further to do — rather than leaving it invisible in
+ * Base with no tab to find it in. Shared by the live auto-check path
+ * (POST, when HubSpot is configured) and the manual operator PATCH (when
+ * it isn't).
  */
 async function resolveLead(lead: Lead, convertedByCF: boolean) {
   if (convertedByCF) {
@@ -45,7 +47,7 @@ async function resolveLead(lead: Lead, convertedByCF: boolean) {
 
   return prisma.lead.update({
     where: { id: lead.id },
-    data: { d2CheckRequestedAt: null, d2CheckCompletedAt: new Date() },
+    data: { stage: "Resolved", d2CheckRequestedAt: null, d2CheckCompletedAt: new Date() },
   });
 }
 

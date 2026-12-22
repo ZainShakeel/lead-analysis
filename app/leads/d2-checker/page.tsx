@@ -11,9 +11,9 @@ const D2_CATEGORIES: LeadCategory[] = ["Unapproved", "SentToQA", "QAOnHold"];
 
 const DAY2_MS = 2 * 24 * 60 * 60 * 1000;
 
-type D2StatusFilter = "all" | "unanalyzed" | "waiting" | "ready" | "done";
+type D2StatusFilter = "all" | "unanalyzed" | "waiting" | "ready";
 
-const STATUS_VALUES: D2StatusFilter[] = ["unanalyzed", "waiting", "ready", "done"];
+const STATUS_VALUES: D2StatusFilter[] = ["unanalyzed", "waiting", "ready"];
 
 export default async function D2CheckerPage({
   searchParams,
@@ -36,8 +36,6 @@ export default async function D2CheckerPage({
 
   if (statusFilter === "unanalyzed") {
     where.preAnalysisVerdict = null;
-  } else if (statusFilter === "done") {
-    where.d2CheckCompletedAt = { not: null };
   } else if (statusFilter === "waiting" || statusFilter === "ready") {
     where.preAnalysisVerdict = { not: null };
     where.d2CheckCompletedAt = null;
@@ -118,7 +116,6 @@ function D2StatusFilterControl({
     { value: "unanalyzed", label: "Not Yet Analyzed" },
     { value: "waiting", label: "1 Day Remaining" },
     { value: "ready", label: "D+2 Completed" },
-    { value: "done", label: "Resolved" },
   ];
 
   function hrefFor(value: D2StatusFilter) {

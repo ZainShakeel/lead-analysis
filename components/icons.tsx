@@ -134,3 +134,10 @@ export const IconClipboardList = (p: SVGProps<SVGSVGElement>) => (
     <path d="M8 10h8M8 14h8M8 18h5" />
   </Icon>
 );
+
+export const IconSearch = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <circle cx="11" cy="11" r="7" />
+    <path d="m20 20-3.5-3.5" />
+  </Icon>
+);

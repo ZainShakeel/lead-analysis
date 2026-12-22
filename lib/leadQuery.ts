@@ -8,10 +8,28 @@ export interface LeadSearchParams {
   to?: string;
   page?: string;
   vendorCategory?: string;
+  q?: string;
+}
+
+// Shared by every tab's search box — matches the lead's name, email, or
+// phone against the typed text. Exported so pages that build their own
+// `where` on a different model (AnalysisResult, AlternateNumber, etc.)
+// can nest it under their `lead: { ... }` relation filter instead.
+export function buildLeadSearchWhere(q: string | undefined): Prisma.LeadWhereInput {
+  if (!q || !q.trim()) return {};
+  const term = q.trim();
+  return {
+    OR: [
+      { firstName: { contains: term, mode: "insensitive" } },
+      { lastName: { contains: term, mode: "insensitive" } },
+      { email: { contains: term, mode: "insensitive" } },
+      { phone: { contains: term, mode: "insensitive" } },
+    ],
+  };
 }
 
 export function buildLeadWhere(params: LeadSearchParams): Prisma.LeadWhereInput {
-  const where: Prisma.LeadWhereInput = {};
+  const where: Prisma.LeadWhereInput = { ...buildLeadSearchWhere(params.q) };
 
   // `source` arrives as the UI's short label (e.g. "CP") — map it to the
   // actual DB value ("Channel Partner") before querying, since the two
