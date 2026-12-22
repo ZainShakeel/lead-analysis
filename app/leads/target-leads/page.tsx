@@ -51,6 +51,7 @@ export default async function TargetLeadsPage({
         : {};
 
   const where: Prisma.AnalysisResultWhereInput = {
+    verdict: "Invalid",
     ...pushedClause,
     ...(team || category || leadCategory ? { lead: leadWhere } : {}),
   };
