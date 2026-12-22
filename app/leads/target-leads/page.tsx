@@ -53,10 +53,15 @@ export default async function TargetLeadsPage({
         ? { notePushed: false, pushRequestedAt: null }
         : {};
 
+  // Scoped by the lead's current stage, not just verdict: a lead can have
+  // an old verdict="Invalid" AnalysisResult left over from before it moved
+  // on to Lead Nurturing/Alternative Numbers/etc — stage is what actually
+  // reflects where the lead lives now, which is what the main dashboard's
+  // Target Leads count uses too, so the two numbers stay in sync.
   const where: Prisma.AnalysisResultWhereInput = {
     verdict: "Invalid",
     ...pushedClause,
-    ...(team || category || leadCategory || q ? { lead: leadWhere } : {}),
+    lead: { ...leadWhere, stage: "TargetLeads" },
   };
 
   const [totalCount, results, categoryOptions] = await Promise.all([

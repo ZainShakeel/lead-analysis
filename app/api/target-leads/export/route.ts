@@ -32,8 +32,9 @@ export async function GET(req: Request) {
   }
 
   const where: Prisma.AnalysisResultWhereInput = {
+    verdict: "Invalid",
     ...(pushedFilter === "all" ? {} : { notePushed: pushedFilter === "yes" }),
-    ...(team || category || leadCategory || q ? { lead: leadWhere } : {}),
+    lead: { ...leadWhere, stage: "TargetLeads" },
   };
 
   const results = await prisma.analysisResult.findMany({
