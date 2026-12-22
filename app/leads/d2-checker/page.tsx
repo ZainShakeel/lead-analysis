@@ -11,9 +11,9 @@ const D2_CATEGORIES: LeadCategory[] = ["Unapproved", "SentToQA", "QAOnHold"];
 
 const DAY2_MS = 2 * 24 * 60 * 60 * 1000;
 
-type D2StatusFilter = "all" | "unanalyzed" | "waiting" | "ready" | "checking" | "done";
+type D2StatusFilter = "all" | "unanalyzed" | "waiting" | "ready" | "done";
 
-const STATUS_VALUES: D2StatusFilter[] = ["unanalyzed", "waiting", "ready", "checking", "done"];
+const STATUS_VALUES: D2StatusFilter[] = ["unanalyzed", "waiting", "ready", "done"];
 
 export default async function D2CheckerPage({
   searchParams,
@@ -36,13 +36,10 @@ export default async function D2CheckerPage({
 
   if (statusFilter === "unanalyzed") {
     where.preAnalysisVerdict = null;
-  } else if (statusFilter === "checking") {
-    where.d2CheckRequestedAt = { not: null };
   } else if (statusFilter === "done") {
     where.d2CheckCompletedAt = { not: null };
   } else if (statusFilter === "waiting" || statusFilter === "ready") {
     where.preAnalysisVerdict = { not: null };
-    where.d2CheckRequestedAt = null;
     where.d2CheckCompletedAt = null;
   }
 
@@ -90,10 +87,10 @@ export default async function D2CheckerPage({
   }));
 
   return (
-    <div className="max-w-6xl mx-auto py-8 px-6 md:px-10">
+    <div className="max-w-[1600px] mx-auto py-8 px-6 md:px-10">
       <PageHeader
         title="D+2 Checker"
-        subtitle={`Unapproved / Sent to QA / QA On Hold leads get their vendor-fit analysis on Day 0, then wait 2 days for the CF team to convert them on their own before "Check Status" verifies HubSpot and acts on the analysis. ${totalCount} lead(s) matching.`}
+        subtitle={`Unapproved / Sent to QA / QA On Hold leads get their vendor-fit analysis on Day 0, then wait 2 days. Once the wait is over, open the lead in HubSpot, confirm its current status, and use Transfer or CF Conversion below. ${totalCount} lead(s) matching.`}
       />
       <div className="flex flex-wrap items-center gap-3 mb-4">
         <D2CategoryFilter current={leadCategory} searchParams={{ page, leadCategory, status }} categories={D2_CATEGORIES} />
@@ -119,10 +116,9 @@ function D2StatusFilterControl({
   const options: { value: D2StatusFilter; label: string }[] = [
     { value: "all", label: "All" },
     { value: "unanalyzed", label: "Not Yet Analyzed" },
-    { value: "waiting", label: "Waiting" },
-    { value: "ready", label: "Ready" },
-    { value: "checking", label: "Checking" },
-    { value: "done", label: "Checked" },
+    { value: "waiting", label: "1 Day Remaining" },
+    { value: "ready", label: "D+2 Completed" },
+    { value: "done", label: "Resolved" },
   ];
 
   function hrefFor(value: D2StatusFilter) {
