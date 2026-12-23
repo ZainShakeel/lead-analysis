@@ -3,6 +3,7 @@
 import { IconExternalLink } from "@/components/icons";
 import { PushStatus } from "@/components/PushStatus";
 import { EditableNote } from "@/components/EditableNote";
+import { ExpandableNote } from "@/components/ExpandableNote";
 import { BulkPushBar } from "@/components/BulkPushBar";
 import { useRowSelection } from "@/components/useRowSelection";
 import { LastActivity } from "@/components/LastActivity";
@@ -77,10 +78,14 @@ export function ReEngagementTable({ rows }: { rows: VendorReengagementRow[] }) {
                     {r.lead.firstName} {r.lead.lastName}
                   </td>
                   <td className="px-5 py-3 text-gray-600">{r.lead.category}</td>
-                  <td className="px-5 py-3 max-w-xs truncate text-gray-600">{r.originalVendorReason}</td>
+                  <td className="px-5 py-3 text-gray-600">
+                    <ExpandableNote text={r.originalVendorReason} />
+                  </td>
                   <td className="px-5 py-3 font-semibold text-[#072929]">{r.suggestedVendor ?? "—"}</td>
                   <td className="px-5 py-3 text-gray-600">{r.employeeCount ?? "—"}</td>
-                  <td className="px-5 py-3 max-w-xs truncate text-gray-600">{r.painPoints ?? "—"}</td>
+                  <td className="px-5 py-3 text-gray-600">
+                    {r.painPoints ? <ExpandableNote text={r.painPoints} /> : "—"}
+                  </td>
                   <td className="px-5 py-3">
                     <EditableNote value={r.remark} endpoint={`/api/vendor-reengagement/${r.id}`} field="remark" />
                   </td>
