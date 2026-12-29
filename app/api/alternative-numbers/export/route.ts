@@ -17,7 +17,10 @@ export async function GET(req: Request) {
   const pushedFilter: "all" | "yes" | "no" =
     pushed === "yes" || pushed === "no" ? pushed : "all";
 
-  const leadWhere: Prisma.LeadWhereInput = { ...buildLeadSearchWhere(q) };
+  // Same core filter as the Alternative Numbers page: a lead whose research
+  // concluded "no number found"/DNC has moved to LeadNurturing and must not
+  // be exported here, so the export always matches what the tab shows.
+  const leadWhere: Prisma.LeadWhereInput = { stage: { not: "LeadNurturing" }, ...buildLeadSearchWhere(q) };
   if (team) {
     leadWhere.recentLeadSource = SOURCE_LABEL_TO_DB_VALUE[team as SourceOption] ?? team;
   }
@@ -27,7 +30,7 @@ export async function GET(req: Request) {
 
   const where: Prisma.AlternateNumberWhereInput = {
     ...(pushedFilter === "all" ? {} : { notePushed: pushedFilter === "yes" }),
-    ...(team || category || q ? { lead: leadWhere } : {}),
+    lead: leadWhere,
   };
 
   const results = await prisma.alternateNumber.findMany({
