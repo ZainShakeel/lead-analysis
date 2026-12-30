@@ -7,9 +7,9 @@ import { buildLeadSearchWhere } from "@/lib/leadQuery";
 export const dynamic = "force-dynamic";
 
 // Exports the Target Leads tab as .xlsx, honoring the same filters the page
-// uses (?pushed=all|yes|no, ?team=, ?category=) and with no row limit —
-// unlike the page itself, which paginates 20 at a time, export always
-// returns every matching row.
+// uses (?pushed=all|yes|no, ?team=, ?category=, ?from=, ?to=) and with no
+// row limit — unlike the page itself, which paginates 20 at a time, export
+// always returns every matching row.
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const pushed = searchParams.get("pushed");
@@ -17,6 +17,8 @@ export async function GET(req: Request) {
   const category = searchParams.get("category");
   const leadCategory = searchParams.get("leadCategory");
   const q = searchParams.get("q") ?? undefined;
+  const from = searchParams.get("from") ?? undefined;
+  const to = searchParams.get("to") ?? undefined;
   const pushedFilter: "all" | "yes" | "no" =
     pushed === "yes" || pushed === "no" ? pushed : "all";
 
@@ -31,9 +33,30 @@ export async function GET(req: Request) {
     leadWhere.category = leadCategory;
   }
 
+  // Matches the page's pushedClause exactly: "Pushed" means the Push button
+  // was clicked (pushRequestedAt set) even before the Chrome-extension
+  // operator has written the note and flipped notePushed — if this export
+  // only checked notePushed, a lead the page shows as "Pushed" could be
+  // missing from a "Pushed" export (and wrongly included in "Not Pushed").
+  const pushedClause: Prisma.AnalysisResultWhereInput =
+    pushedFilter === "yes"
+      ? { OR: [{ notePushed: true }, { pushRequestedAt: { not: null } }] }
+      : pushedFilter === "no"
+        ? { notePushed: false, pushRequestedAt: null }
+        : {};
+
+  const createdAtClause: Prisma.AnalysisResultWhereInput["createdAt"] =
+    from || to
+      ? {
+          ...(from ? { gte: new Date(from) } : {}),
+          ...(to ? { lte: new Date(`${to}T23:59:59.999`) } : {}),
+        }
+      : undefined;
+
   const where: Prisma.AnalysisResultWhereInput = {
     verdict: "Invalid",
-    ...(pushedFilter === "all" ? {} : { notePushed: pushedFilter === "yes" }),
+    ...pushedClause,
+    ...(createdAtClause ? { createdAt: createdAtClause } : {}),
     lead: { ...leadWhere, stage: "TargetLeads" },
   };
 

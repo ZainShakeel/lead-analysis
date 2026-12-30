@@ -24,9 +24,11 @@ export default async function TargetLeadsPage({
     category?: string;
     leadCategory?: string;
     q?: string;
+    from?: string;
+    to?: string;
   }>;
 }) {
-  const { page, pushed, team, category, leadCategory, q } = await searchParams;
+  const { page, pushed, team, category, leadCategory, q, from, to } = await searchParams;
   const currentPage = Math.max(1, parseInt(page ?? "1", 10) || 1);
   const pushedFilter: "all" | "yes" | "no" =
     pushed === "yes" || pushed === "no" ? pushed : "all";
@@ -58,9 +60,18 @@ export default async function TargetLeadsPage({
   // on to Lead Nurturing/Alternative Numbers/etc — stage is what actually
   // reflects where the lead lives now, which is what the main dashboard's
   // Target Leads count uses too, so the two numbers stay in sync.
+  const createdAtClause: Prisma.AnalysisResultWhereInput["createdAt"] =
+    from || to
+      ? {
+          ...(from ? { gte: new Date(from) } : {}),
+          ...(to ? { lte: new Date(`${to}T23:59:59.999`) } : {}),
+        }
+      : undefined;
+
   const where: Prisma.AnalysisResultWhereInput = {
     verdict: "Invalid",
     ...pushedClause,
+    ...(createdAtClause ? { createdAt: createdAtClause } : {}),
     lead: { ...leadWhere, stage: "TargetLeads" },
   };
 
@@ -101,10 +112,10 @@ export default async function TargetLeadsPage({
 
       <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
         <div className="flex items-center flex-wrap gap-3">
-          <PushedFilter current={pushedFilter} searchParams={{ page, pushed, team, category, leadCategory, q }} />
+          <PushedFilter current={pushedFilter} searchParams={{ page, pushed, team, category, leadCategory, q, from, to }} />
           <LeadCategoryFilter
             current={leadCategory}
-            searchParams={{ page, pushed, team, category, leadCategory, q }}
+            searchParams={{ page, pushed, team, category, leadCategory, q, from, to }}
           />
           <DerivedTabFilters categoryOptions={categoryOptions} />
           <SearchBar />
@@ -116,13 +127,15 @@ export default async function TargetLeadsPage({
             ...(category ? { category } : {}),
             ...(leadCategory ? { leadCategory } : {}),
             ...(q ? { q } : {}),
+            ...(from ? { from } : {}),
+            ...(to ? { to } : {}),
           }).toString()}`}
         />
       </div>
 
       {totalCount === 0 ? (
         <div className="rounded-xl border border-[#E6E6E6] bg-white py-16 text-center text-sm text-gray-500">
-          {pushedFilter === "all" && !team && !category && !leadCategory && !q
+          {pushedFilter === "all" && !team && !category && !leadCategory && !q && !from && !to
             ? "No re-approach candidates yet."
             : "No leads match this filter."}
         </div>
@@ -132,7 +145,7 @@ export default async function TargetLeadsPage({
           <Pagination
             currentPage={currentPage}
             totalCount={totalCount}
-            searchParams={{ page, pushed, team, category, leadCategory, q }}
+            searchParams={{ page, pushed, team, category, leadCategory, q, from, to }}
           />
         </>
       )}

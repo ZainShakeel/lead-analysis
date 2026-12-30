@@ -16,9 +16,17 @@ export const dynamic = "force-dynamic";
 export default async function ReEngagementPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string; pushed?: string; team?: string; category?: string; q?: string }>;
+  searchParams: Promise<{
+    page?: string;
+    pushed?: string;
+    team?: string;
+    category?: string;
+    q?: string;
+    from?: string;
+    to?: string;
+  }>;
 }) {
-  const { page, pushed, team, category, q } = await searchParams;
+  const { page, pushed, team, category, q, from, to } = await searchParams;
   const currentPage = Math.max(1, parseInt(page ?? "1", 10) || 1);
   const pushedFilter: "all" | "yes" | "no" =
     pushed === "yes" || pushed === "no" ? pushed : "all";
@@ -42,8 +50,17 @@ export default async function ReEngagementPage({
         ? { notePushed: false, pushRequestedAt: null }
         : {};
 
+  const createdAtClause: Prisma.VendorReengagementWhereInput["createdAt"] =
+    from || to
+      ? {
+          ...(from ? { gte: new Date(from) } : {}),
+          ...(to ? { lte: new Date(`${to}T23:59:59.999`) } : {}),
+        }
+      : undefined;
+
   const where: Prisma.VendorReengagementWhereInput = {
     ...pushedClause,
+    ...(createdAtClause ? { createdAt: createdAtClause } : {}),
     ...(team || category || q ? { lead: leadWhere } : {}),
   };
 
@@ -86,7 +103,7 @@ export default async function ReEngagementPage({
 
       <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
         <div className="flex items-center flex-wrap gap-3">
-          <PushedFilter current={pushedFilter} searchParams={{ page, pushed, team, category, q }} />
+          <PushedFilter current={pushedFilter} searchParams={{ page, pushed, team, category, q, from, to }} />
           <SearchBar />
         </div>
         <ExportButton
@@ -95,6 +112,8 @@ export default async function ReEngagementPage({
             ...(team ? { team } : {}),
             ...(category ? { category } : {}),
             ...(q ? { q } : {}),
+            ...(from ? { from } : {}),
+            ...(to ? { to } : {}),
           }).toString()}`}
         />
       </div>
@@ -103,7 +122,7 @@ export default async function ReEngagementPage({
 
       {totalCount === 0 ? (
         <div className="rounded-xl border border-[#E6E6E6] bg-white py-16 text-center text-sm text-gray-500">
-          {pushedFilter === "all" && !team && !category && !q
+          {pushedFilter === "all" && !team && !category && !q && !from && !to
             ? "No re-engagement opportunities yet."
             : "No leads match this filter."}
         </div>
@@ -113,7 +132,7 @@ export default async function ReEngagementPage({
           <Pagination
             currentPage={currentPage}
             totalCount={totalCount}
-            searchParams={{ page, pushed, team, category, q }}
+            searchParams={{ page, pushed, team, category, q, from, to }}
           />
         </>
       )}

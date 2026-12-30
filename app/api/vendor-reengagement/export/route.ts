@@ -7,14 +7,16 @@ import { buildLeadSearchWhere } from "@/lib/leadQuery";
 export const dynamic = "force-dynamic";
 
 // Exports the Re-Engagement Opportunities tab as .xlsx, honoring the same
-// filters the page uses (?pushed=all|yes|no, ?team=, ?category=, ?q=), with
-// no row limit.
+// filters the page uses (?pushed=all|yes|no, ?team=, ?category=, ?q=,
+// ?from=, ?to=), with no row limit.
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const pushed = searchParams.get("pushed");
   const team = searchParams.get("team");
   const category = searchParams.get("category");
   const q = searchParams.get("q") ?? undefined;
+  const from = searchParams.get("from") ?? undefined;
+  const to = searchParams.get("to") ?? undefined;
   const pushedFilter: "all" | "yes" | "no" =
     pushed === "yes" || pushed === "no" ? pushed : "all";
 
@@ -26,8 +28,26 @@ export async function GET(req: Request) {
     leadWhere.vendorCategory = { contains: category, mode: "insensitive" };
   }
 
+  // Matches the page's pushedClause exactly — see target-leads/export for
+  // why checking only notePushed under-/over-counts "Pushed"/"Not Pushed".
+  const pushedClause: Prisma.VendorReengagementWhereInput =
+    pushedFilter === "yes"
+      ? { OR: [{ notePushed: true }, { pushRequestedAt: { not: null } }] }
+      : pushedFilter === "no"
+        ? { notePushed: false, pushRequestedAt: null }
+        : {};
+
+  const createdAtClause: Prisma.VendorReengagementWhereInput["createdAt"] =
+    from || to
+      ? {
+          ...(from ? { gte: new Date(from) } : {}),
+          ...(to ? { lte: new Date(`${to}T23:59:59.999`) } : {}),
+        }
+      : undefined;
+
   const where: Prisma.VendorReengagementWhereInput = {
-    ...(pushedFilter === "all" ? {} : { notePushed: pushedFilter === "yes" }),
+    ...pushedClause,
+    ...(createdAtClause ? { createdAt: createdAtClause } : {}),
     ...(team || category || q ? { lead: leadWhere } : {}),
   };
 

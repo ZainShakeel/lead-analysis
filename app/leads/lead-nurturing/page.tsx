@@ -15,9 +15,17 @@ export const dynamic = "force-dynamic";
 export default async function LeadNurturingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string; team?: string; category?: string; reason?: string; q?: string }>;
+  searchParams: Promise<{
+    page?: string;
+    team?: string;
+    category?: string;
+    reason?: string;
+    q?: string;
+    from?: string;
+    to?: string;
+  }>;
 }) {
-  const { page, team, category, reason, q } = await searchParams;
+  const { page, team, category, reason, q, from, to } = await searchParams;
   const currentPage = Math.max(1, parseInt(page ?? "1", 10) || 1);
 
   // SMS leads (placeholder "+1XXXXXXXXXX@sms.com" email, no real email on
@@ -38,6 +46,12 @@ export default async function LeadNurturingPage({
     where.alternateNumber = { is: { verificationStatus: { contains: "DO NOT CALL" } } };
   } else if (reason === "nfa") {
     where.alternateNumber = { is: { NOT: { verificationStatus: { contains: "DO NOT CALL" } } } };
+  }
+  if (from || to) {
+    where.leadDate = {
+      ...(from ? { gte: new Date(from) } : {}),
+      ...(to ? { lte: new Date(`${to}T23:59:59.999`) } : {}),
+    };
   }
 
   const [totalCount, leads, categoryOptions] = await Promise.all([
@@ -74,6 +88,8 @@ export default async function LeadNurturingPage({
   if (category) exportQuery.set("category", category);
   if (reason) exportQuery.set("reason", reason);
   if (q) exportQuery.set("q", q);
+  if (from) exportQuery.set("from", from);
+  if (to) exportQuery.set("to", to);
   const exportQs = exportQuery.toString();
 
   return (
@@ -99,7 +115,7 @@ export default async function LeadNurturingPage({
 
       {totalCount === 0 ? (
         <div className="rounded-xl border border-[#E6E6E6] bg-white py-16 text-center text-sm text-gray-500">
-          {!team && !category && !q ? "No leads in nurturing yet." : "No leads match this filter."}
+          {!team && !category && !q && !from && !to ? "No leads in nurturing yet." : "No leads match this filter."}
         </div>
       ) : (
         <>
@@ -107,7 +123,7 @@ export default async function LeadNurturingPage({
           <Pagination
             currentPage={currentPage}
             totalCount={totalCount}
-            searchParams={{ page, team, category, reason, q }}
+            searchParams={{ page, team, category, reason, q, from, to }}
           />
         </>
       )}
